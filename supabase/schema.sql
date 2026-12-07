@@ -118,4 +118,4 @@ create policy "photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'report-photos' and (public.is_editor() or (storage.foldername(name))[1] = auth.uid()::text));
 
 -- 4. Make yourself an editor (replace the email, then run just this line):
--- update public.members set role = 'editor' where user_id = (select id from auth.users where email = 'you@example.com');
+-- update public.members set role = 'editor' where user_id = (select id from auth.users where email = 'jeffery@proformus.com');
