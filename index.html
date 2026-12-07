@@ -99,7 +99,23 @@ textarea{min-height:96px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--trail);color:#fff;border-radius:999px!important;padding:10px 16px;border-radius:8px;font-size:14px;z-index:2000;display:none}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:360px}
 dialog::backdrop{background:rgba(0,0,0,.35)}
-@media(max-width:760px){body{overflow:auto;height:auto}main{grid-template-columns:1fr}#map{height:62vh}aside{border-right:0;border-top:1px solid var(--line);overflow:visible}header h1{font-size:18px}}
+.sheethandle{display:none}
+@media(max-width:760px){
+ header{padding:8px 12px;gap:8px}header h1{font-size:16px;flex:1 1 auto}header h1 small{display:none}header h1::before{width:10px;height:10px;margin-right:8px}
+ header .btn.ghost{min-height:38px;padding:0 12px;font-size:14px}
+ main{position:relative;display:block;min-height:0}
+ #map{position:absolute;inset:0}
+ aside{position:absolute;left:0;right:0;bottom:0;z-index:1001;max-height:60%;border:0;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.18);padding:0 16px calc(16px + env(safe-area-inset-bottom));gap:12px}
+ .sheethandle{display:flex;flex-direction:column;align-items:center;gap:6px;position:sticky;top:0;z-index:2;width:calc(100% + 32px);margin:0 -16px;padding:8px 16px 10px;background:var(--panel);border:0;border-radius:18px 18px 0 0;cursor:pointer;font-weight:700;font-size:15px;color:var(--ink)}
+ .sheethandle::before{content:"";width:40px;height:5px;border-radius:3px;background:#c9d1cc}
+ .sheethandle .chev{display:inline-block;transition:transform .2s}body.sheet-open .sheethandle .chev{transform:rotate(180deg)}
+ body.sheet-min aside{overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+ body.sheet-min aside>:not(.sheethandle){display:none!important}
+ #addBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:1002;min-height:52px;padding:0 26px;font-size:17px;box-shadow:0 4px 16px rgba(31,138,85,.45)}
+ body.sheet-open #addBtn,body.adding #addBtn{display:none}
+ .leaflet-bottom{bottom:64px}
+ .toast{bottom:150px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -112,6 +128,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 </header>
 <main>
   <aside id="side">
+    <button type="button" class="sheethandle" id="sheetBtn" aria-expanded="false" aria-controls="side"><span><span id="sheetLbl">Reports and filters</span> <span class="chev" aria-hidden="true">▴</span></span></button>
     <div id="status" class="note">Loading the map and reports…</div>
     <section id="loginBox" hidden>
       <form id="loginForm" novalidate>

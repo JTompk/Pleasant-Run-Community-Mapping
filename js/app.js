@@ -152,7 +152,7 @@ const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(un
 
 function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!statusF||(statusF==='pending'?r.approved===false:(r.status||'new')===statusF&&r.approved!==false)))}
 function render(){
- markers.clearLayers();
+ markers.clearLayers();if(window.sheetLabel)setTimeout(sheetLabel);
  const vis=visible();
  for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:280});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
@@ -164,7 +164,7 @@ function render(){
  $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openReport(b.dataset.id)});
-function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
+function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(mob())sheet(false)}
 
 function popup(r){
  const el=document.createElement('div');el.className='pop';
@@ -189,14 +189,20 @@ function confirmDel(r){const d=$('confirmDlg');$('confirmTxt').textContent=`Dele
  $('confirmNo').onclick=()=>d.close();d.showModal()}
 
 // adding flow
-function panel(which){for(const id of ['formBox','browse','loginBox','nameBox'])$(id).hidden=id!==which}
+const mob=()=>innerWidth<=760;
+window.sheetLabel=sheetLabel;function sheetLabel(){const t=adding?(draft?'Finish your report':'Tap the map where you spotted it'):!$('loginBox').hidden?'Team sign-in':!$('nameBox').hidden?'Your name':(visible().length+' reports · list & filters');$('sheetLbl').textContent=t}
+function sheet(open){document.body.classList.toggle('sheet-open',open);document.body.classList.toggle('sheet-min',!open);$('sheetBtn').setAttribute('aria-expanded',open);if(open)$('side').scrollTop=0;sheetLabel()}
+$('sheetBtn').addEventListener('click',()=>sheet(!document.body.classList.contains('sheet-open')));
+{let y0=null;const h=$('sheetBtn');h.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});h.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(Math.abs(dy)>30){e.preventDefault();sheet(dy<0)}})}
+sheet(!mob());
+function panel(which){for(const id of ['formBox','browse','loginBox','nameBox'])$(id).hidden=id!==which;if(mob()&&which!=='browse'&&!(which==='formBox'&&adding&&!draft))sheet(true);sheetLabel()}
 function startAdd(){adding=true;draft=null;pickCat=null;pickSev=null;$('form').reset();[...$('catPick').children,...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed','false'));$('encNote').hidden=true;try{$('yourName').value=localStorage.getItem('pr_name')||''}catch(e){}
- panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where you spotted it. You can drag the pin to adjust.';$('addBtn').disabled=true;map.closePopup();if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
-function endAdd(){adding=false;draft=null;if(draftMarker){map.removeLayer(draftMarker);draftMarker=null}panel('browse');document.body.classList.remove('adding');$('addBtn').disabled=false}
+ panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where you spotted it. You can drag the pin to adjust.';$('addBtn').disabled=true;map.closePopup();if(mob())sheet(false);sheetLabel()}
+function endAdd(){adding=false;draft=null;if(draftMarker){map.removeLayer(draftMarker);draftMarker=null}panel('browse');document.body.classList.remove('adding');$('addBtn').disabled=false;if(mob())sheet(false)}
 function nearestTrailM(ll){let best=1e9;for(const line of trailLines)for(const p of line){const d=map.distance(ll,p);if(d<best)best=d}return best}
 map.on('click',e=>{if(!adding)return;draft=e.latlng;
  if(!draftMarker){draftMarker=L.marker(draft,{draggable:true,icon:pinIcon(pickCat||'other','draft'),zIndexOffset:1000}).addTo(map);draftMarker.on('dragend',()=>{draft=draftMarker.getLatLng();whereText()})}else draftMarker.setLatLng(draft);
- whereText();if(innerWidth<=760)$('formBox').scrollIntoView({behavior:'smooth'})});
+ whereText();if(mob()){sheet(true);const h=map.getSize().y;if(map.latLngToContainerPoint(draft).y>h*.3){map.setView(draft,Math.max(map.getZoom(),15),{animate:false});map.panBy([0,h*.3],{animate:false})}}sheetLabel()});
 function whereText(){const m=nearestTrailM(draft);$('where').textContent=`Pin placed about ${m<1000?Math.round(m/5)*5+' m':(m/1000).toFixed(1)+' km'} from the trail. Drag it to adjust.`}
 $('addBtn').addEventListener('click',startAdd);
 $('cancelBtn').addEventListener('click',endAdd);
