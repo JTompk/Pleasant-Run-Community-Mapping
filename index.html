@@ -166,18 +166,18 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <div><div class="f" style="font-weight:600;font-size:14px;margin-bottom:4px">What did you find?</div><div class="chips" id="catPick" role="radiogroup" aria-label="Category"></div></div>
         <div><div style="font-weight:600;font-size:14px;margin-bottom:4px">How serious? <span class="mute" style="font-weight:400">1 minor · 4 urgent or hazardous</span></div><div class="sev" id="sevPick" role="radiogroup" aria-label="Severity"></div></div>
         <label class="f">What's there?<textarea id="desc" maxlength="1000" placeholder="For example: about 10 tires and a mattress dumped below the bridge, east bank"></textarea></label>
-        <p class="mute" id="encNote" hidden style="margin:-4px 0 0">For encampments, describe the site and conditions, not people. Please don't photograph faces. The team refers these to Streets to Home.</p>
+        <p class="mute" id="encNote" hidden style="margin:-4px 0 0">For encampments, describe the site and conditions, not people. Please don't photograph faces or anyone's belongings up close. Approved reports are public. The team refers these to Streets to Home.</p>
         <label class="f">Photo (optional)<input type="file" id="photo" accept="image/*"></label>
         <label class="f">Your name (optional)<input type="text" id="yourName" maxlength="60" autocomplete="name" placeholder="Shown with your report"></label>
         <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
-        <p class="mute" style="margin:0">The team reviews each report before it appears on the public map. Encampment reports stay private to the team.</p>
+        <p class="mute" style="margin:0">The team reviews each report before it appears on the public map.</p>
         <div class="row"><button class="btn go" type="submit" id="saveBtn">Send it in</button><button class="btn" type="button" id="cancelBtn">Cancel</button></div>
       </form>
     </section>
     <section id="browse">
       <div class="tally" id="tally"></div>
       <div class="note" id="pendNote" hidden></div>
-      <p class="mute" id="pubNote" style="margin:10px 0 0" hidden>You’re seeing reports the team has reviewed. New reports appear after review, and encampment reports stay private to the team.</p>
+      <p class="mute" id="pubNote" style="margin:10px 0 0" hidden>You’re seeing reports the team has reviewed. New reports appear after review.</p>
       <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option><option value="pending" hidden>Waiting for review</option></select></div>
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>

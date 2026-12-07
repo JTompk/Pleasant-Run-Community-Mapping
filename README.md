@@ -7,16 +7,15 @@ maintenance needs, and community assets. Built by and for People for Pleasant Ru
 - **Map:** [Leaflet](https://leafletjs.com) with OpenStreetMap tiles, plus the Pleasant Run Trail and creek
   drawn from OpenStreetMap data (`data/greenway.json`, © OpenStreetMap contributors, ODbL).
 - **Reports:** [Supabase](https://supabase.com) (free tier). Anyone can view the map and submit an issue or a
-  vacancy check without an account. New submissions wait for an editor to approve them, encampment pins are never
-  shown publicly, and each device is limited to 10 reports an hour. Only editors sign in.
+  vacancy check without an account. New submissions wait for an editor to approve them, and each device is limited to 10 reports an hour. Only editors sign in.
 - **Hosting:** GitHub Pages. No build step: it is plain HTML, CSS and JavaScript.
 
 ## How it works
 
 | Who | Can do |
 | --- | --- |
-| Anyone | See approved pins (except encampments), parcels and vacancy; map an issue with a photo; answer "Is it still vacant?" |
-| Editor (signs in) | See everything including pending submissions and encampments; approve, set status, delete; download CSVs |
+| Anyone | See approved pins, parcels and vacancy; map an issue with a photo; answer "Is it still vacant?" |
+| Editor (signs in) | See everything including pending submissions; approve, set status, delete; download CSVs |
 
 ## One-time setup
 

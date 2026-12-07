@@ -164,7 +164,7 @@ grant execute on function public.is_member(), public.is_editor(), public.ensure_
 -- =====================================================================
 -- 6. PUBLIC MODE (Dec 2026): anyone can view the map and submit, no sign-in.
 --    New pins and vacancy checks from the public wait for an editor to approve.
---    Encampment pins are never shown to the public. Each device/IP is rate limited.
+--    Approved pins of every type, encampments included, are public. Each device/IP is rate limited.
 -- =====================================================================
 -- existing rows count as approved; new rows default to pending
 alter table public.reports add column if not exists approved boolean not null default true;
@@ -219,10 +219,10 @@ $$ begin
 end $$;
 drop trigger if exists guard_check_upd on public.parcel_checks;
 
--- reports: public sees approved, non-encampment pins; editors see everything
+-- reports: public sees approved pins (all categories); editors see everything
 drop policy if exists "reports read" on public.reports;
 create policy "reports read" on public.reports for select to anon, authenticated
-  using (public.is_editor() or (approved and category <> 'encampment'));
+  using (public.is_editor() or approved);
 drop policy if exists "reports insert" on public.reports;
 create policy "reports insert" on public.reports for insert to anon, authenticated with check (true);
 drop policy if exists "reports update" on public.reports;
@@ -244,7 +244,7 @@ create policy "checks delete" on public.parcel_checks for delete to authenticate
 drop policy if exists "photos read" on storage.objects;
 create policy "photos read" on storage.objects for select to anon, authenticated
   using (bucket_id = 'report-photos' and (public.is_editor() or exists (
-    select 1 from public.reports r where r.photo_path = storage.objects.name and r.approved and r.category <> 'encampment')));
+    select 1 from public.reports r where r.photo_path = storage.objects.name and r.approved)));
 drop policy if exists "photos upload" on storage.objects;
 create policy "photos upload" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'report-photos' and (storage.foldername(name))[1] = 'public');
