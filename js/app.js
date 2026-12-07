@@ -108,8 +108,8 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
  if(cl.length||pcl.length){cm.innerHTML='<div style="font-weight:700;margin-top:8px">Comments</div>';
   for(const x of [...cl,...pcl]){const row=document.createElement('div');row.className='cmt';row.textContent=`“${x.note}” · ${x.checker_name||'a neighbor'} · ${fmtD(x.created_at)}`;
    if(x.approved===false){const t=document.createElement('div');t.style.marginTop='3px';t.innerHTML='<span class="pend">Waiting for review</span> <button type="button" class="approve">Approve</button> <button type="button" class="rej">Dismiss</button>';
-    t.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',x.id);if(error){toast('Could not approve');return}x.approved=true;pendComments.splice(pendComments.indexOf(x),1);(comments[p.id]=comments[p.id]||[]).push(x);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
-    t.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',x.id);if(error){toast('Could not dismiss');return}pendComments.splice(pendComments.indexOf(x),1);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Dismissed')};
+    t.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',x.id);if(error){toast('Could not approve');return}x.approved=true;pendComments.splice(pendComments.indexOf(x),1);(comments[p.id]=comments[p.id]||[]).push(x);map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();render();toast('Approved')};
+    t.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',x.id);if(error){toast('Could not dismiss');return}pendComments.splice(pendComments.indexOf(x),1);map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();render();toast('Dismissed')};
     t.querySelectorAll('button').forEach(b=>b.style.cssText='font-size:13px;min-height:30px;padding:0 10px;cursor:pointer');row.appendChild(t)}
    cm.appendChild(row)}}
  const vacantish=['vacant','check','cvac','unsure'].includes(st)||['vacant','check'].includes(p.vac||'');
@@ -121,7 +121,7 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
    const {error}=await sb.from('parcel_checks').insert(row);
    if(error){toast(/check constraint|answer/i.test(error.message)?'Comments aren’t switched on yet.':'Could not save: '+error.message);sb2.disabled=false;return}
    if(!canEdit){ask.innerHTML='<div style="margin-top:8px;font-weight:600">Thanks! The team will review your comment.</div>';toast('Thanks! The team will review it.');return}
-   (comments[p.id]=comments[p.id]||[]).push({...row,approved:true,created_at:new Date().toISOString()});map._popup&&map._popup.setContent(parcelPopup(p));toast('Comment added')})}
+   (comments[p.id]=comments[p.id]||[]).push({...row,approved:true,created_at:new Date().toISOString()});map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();toast('Comment added')})}
  if(pc){const pd=document.createElement('div');pd.style.marginTop='6px';pd.innerHTML='<span class="pend">Waiting for review</span> <span class="pt"></span> <button type="button" class="approve">Approve</button> <button type="button" class="rej">Dismiss</button>';
   pd.querySelector('.pt').textContent=`${ANS[pc.answer]} · ${pc.checker_name||'a neighbor'} · ${fmtD(pc.created_at)}${pc.note?' · “'+pc.note+'”':''}`;
   pd.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',pc.id);if(error){toast('Could not approve: '+error.message);return}checks[p.id]={...pc,approved:true};delete pendingChecks[p.id];place(p.id);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
@@ -144,12 +144,22 @@ fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
   l.on('click',e=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})}});
  for(const id in parcelLayers)place(id);
  const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
- map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
+ map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;drawCommentPins();
 }).catch(e=>console.error(e));
 async function loadChecks(){const {data,error}=await sb.from('parcel_checks').select('id,parcel_id,answer,note,checker_name,approved,created_at').order('created_at',{ascending:true}).limit(10000);if(error)return;
  for(const k in checks)delete checks[k];for(const k in pendingChecks)delete pendingChecks[k];for(const k in comments)delete comments[k];pendComments.length=0;
- for(const c of data){if(c.answer==='comment'){if(c.approved===false)pendComments.push(c);else(comments[c.parcel_id]=comments[c.parcel_id]||[]).push(c);continue}if(c.approved===false)pendingChecks[c.parcel_id]=c;else{checks[c.parcel_id]=c;delete pendingChecks[c.parcel_id]}}for(const id in parcelLayers)place(id);render()}
-const parcelToggle={all:true};
+ for(const c of data){if(c.answer==='comment'){if(c.approved===false)pendComments.push(c);else(comments[c.parcel_id]=comments[c.parcel_id]||[]).push(c);continue}if(c.approved===false)pendingChecks[c.parcel_id]=c;else{checks[c.parcel_id]=c;delete pendingChecks[c.parcel_id]}}for(const id in parcelLayers)place(id);drawCommentPins();render()}
+const parcelToggle={all:true,comments:true};
+// parcels with comments get a small speech-bubble pin (closer zooms only, so the map stays light)
+const BUBBLE='<svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 1.5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4.5 4v-4H3a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="#fff" stroke="#231f20" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 6.5h10M6 10h7" stroke="#231f20" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const commentLayer=L.layerGroup();
+function drawCommentPins(){commentLayer.clearLayers();const ids=new Set([...Object.keys(comments),...(canEdit?pendComments.map(x=>x.parcel_id):[])]);
+ for(const id of ids){const l=parcelLayers[id];if(!l)continue;const n=(comments[id]||[]).length,pn=canEdit?pendComments.filter(x=>x.parcel_id===id).length:0;
+  const c=l.getBounds().getCenter();const m=L.marker(c,{icon:L.divIcon({className:'cmtpin'+(n?'':' pend'),html:BUBBLE+(n+pn>1?`<b>${n+pn}</b>`:''),iconSize:[22,20],iconAnchor:[11,18]}),title:(n+pn)+' comment'+(n+pn>1?'s':''),keyboard:true});
+  m.on('click',()=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(c).setContent(parcelPopup(l.feature.properties)).openOn(map)});m.addTo(commentLayer)}
+ showComments()}
+function showComments(){const want=parcelToggle.comments&&map.getZoom()>=14;if(want&&!map.hasLayer(commentLayer))commentLayer.addTo(map);if(!want&&map.hasLayer(commentLayer))map.removeLayer(commentLayer)}
+map.on('zoomend',showComments);
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
 map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{paddingTopLeft:[16,70],paddingBottomRight:[16,150]});
@@ -164,11 +174,12 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
   if(ly==='check'){e.target.checked?parcelsCheck.addTo(map):map.removeLayer(parcelsCheck);return}
+  if(ly==='comments'){parcelToggle.comments=e.target.checked;showComments();return}
   if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
   const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
  const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open)});
