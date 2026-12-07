@@ -48,6 +48,14 @@ function drawSimple(){simple.clearLayers();const add=l=>l.addTo(simple);
  const streets=G.streets.map(decode);add(L.polyline(streets,{color:stc,weight:5,interactive:false}));add(L.polyline(streets,{color:st,weight:3,interactive:false}));
  const roads=G.roads.map(r=>decode(r[1]));add(L.polyline(roads,{color:rdc,weight:8,interactive:false}));add(L.polyline(roads,{color:rd,weight:5.5,interactive:false}));}
 drawSimple();
+// fade everything outside the study corridor with a 50% white veil
+map.createPane('veil');map.getPane('veil').style.zIndex=300;map.getPane('veil').style.pointerEvents='none';
+fetch('data/studyarea.json').then(r=>r.json()).then(g=>{
+ const flip=ring=>ring.map(([x,y])=>[y,x]);
+ const holes=(g.type==='MultiPolygon'?g.coordinates:[g.coordinates]).flatMap(poly=>[flip(poly[0])]);
+ L.polygon([[[89,-179.9],[89,179.9],[-89,179.9],[-89,-179.9]],...holes],{pane:'veil',stroke:false,fillColor:'#ffffff',fillOpacity:.5,interactive:false}).addTo(map);
+ L.polygon(holes,{pane:'veil',color:'#1f8a55',weight:1.2,opacity:.5,dashArray:'6 5',fill:false,interactive:false}).addTo(map);
+}).catch(()=>{});
 const greenway=L.layerGroup().addTo(map);
 const trailLines=G.trail.map(decode);
 function drawGreenway(){greenway.clearLayers();
