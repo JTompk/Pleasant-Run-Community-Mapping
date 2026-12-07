@@ -111,6 +111,11 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
     t.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',x.id);if(error){toast('Could not approve');return}x.approved=true;pendComments.splice(pendComments.indexOf(x),1);(comments[p.id]=comments[p.id]||[]).push(x);map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();render();toast('Approved')};
     t.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',x.id);if(error){toast('Could not dismiss');return}pendComments.splice(pendComments.indexOf(x),1);map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();render();toast('Dismissed')};
     t.querySelectorAll('button').forEach(b=>b.style.cssText='font-size:13px;min-height:30px;padding:0 10px;cursor:pointer');row.appendChild(t)}
+   else if(canEdit){const del=document.createElement('button');del.type='button';del.textContent='Delete';del.className='cdel';del.setAttribute('aria-label','Delete this comment');
+    del.onclick=()=>{const dl=$('confirmDlg');$('confirmTxt').textContent='Delete this comment? This can’t be undone.';
+     $('confirmYes').onclick=async()=>{dl.close();const {error}=await sb.from('parcel_checks').delete().eq('id',x.id);if(error){toast('Could not delete: '+error.message);return}
+      comments[p.id]=(comments[p.id]||[]).filter(y=>y.id!==x.id);if(!comments[p.id].length)delete comments[p.id];map._popup&&map._popup.setContent(parcelPopup(p));drawCommentPins();toast('Comment deleted')};
+     $('confirmNo').onclick=()=>dl.close();dl.showModal()};row.appendChild(del)}
    cm.appendChild(row)}}
  const vacantish=['vacant','check','cvac','unsure'].includes(st)||['vacant','check'].includes(p.vac||'');
  if(canWrite&&!vacantish){ask.innerHTML='<label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Add a comment<textarea maxlength="500" rows="2" placeholder="e.g. overgrown lot behind the fence, trash piling up" style="display:block;margin-top:3px;width:100%;font-size:14px;padding:6px 8px;min-height:56px"></textarea></label><button type="button" class="send approve" disabled style="margin-top:6px;width:100%">Send comment</button>';
