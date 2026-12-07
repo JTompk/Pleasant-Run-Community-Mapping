@@ -198,6 +198,60 @@ ul.list .votes.compact button[aria-pressed=true]{background:var(--yellow)}
 .cmtpin b{position:absolute;right:-7px;top:-7px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--ink);color:#fff;font:700 10px/15px var(--sans);text-align:center}
 .legendbox .sw.bub{height:auto;background:none;display:flex;justify-content:center}.legendbox .sw.bub svg{width:18px;height:16px}
 .pinfo .cdel{margin-left:6px;font-size:12px;min-height:24px;padding:0 8px;border:1px solid var(--pred);color:var(--pred);background:#fff;border-radius:8px 0;cursor:pointer}
+
+/* ---- legibility pass (Dec 2026): bigger type, 44px targets, clearer grouping ---- */
+body{font-size:16px}
+.mute{font-size:15px;color:#4f4b49}
+h2.sech{font:600 12px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+#browse h2#listH{margin-top:20px}
+.howto{background:var(--soft);border-left:4px solid var(--yellow);padding:14px 16px;margin-bottom:16px}
+.howto h2{font-size:18px;margin:0 0 6px}
+.howto ol{margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}
+.howto p{margin:0 0 10px;font-size:14px;color:#4f4b49}
+.howto .btn{min-height:40px}
+.tally div{font-size:14px}
+ul.list .t{font-size:16px}
+ul.list .d{font-size:15px;color:#4f4b49}
+label.f{font-size:15px}
+.chip{min-height:44px;font-size:15px}
+.sev .chip{min-height:44px}
+textarea,select,input[type=text],input[type=email],input[type=password]{font-size:16px;min-height:44px}
+.leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;font-size:20px!important}
+/* legend */
+.legendbox{font-size:15px;max-width:270px}
+.legendbox .legtog{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 14px;font:italic 700 18px var(--serif);color:var(--ink)}
+.legendbox .legtog .chev{font:400 14px var(--sans);transition:transform .2s;margin-left:10px}
+.legendbox.closed .legtog .chev{transform:rotate(-90deg)}
+.legendbox .legbody{padding:0 14px 12px;border-top:2px solid var(--yellow);margin:0 14px;padding:4px 0 12px}
+.legendbox .leghead{display:none!important}
+.leggrp{font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
+.legendbox label{min-height:40px;padding:4px 0}
+.legendbox input{width:20px;height:20px}
+.legsub,.legsub2{font-size:14px;color:#4f4b49}
+.legsub2{min-height:36px}
+/* pop-ups */
+.leaflet-popup-content{margin:16px 18px}
+.pop,.pinfo{font-size:15px!important;line-height:1.5}
+.pop{max-width:280px}
+.pop b,.pinfo>b{font-size:19px;line-height:1.2}
+.pop .meta{font-size:14px;color:#4f4b49;margin-top:2px}
+.pop .desc{font-size:16px}
+.pop select,.pop button,.pinfo .tools button{min-height:42px!important;font-size:15px!important;padding:0 12px!important}
+.votes button{min-height:42px;padding:0 14px;font-size:15px}
+.votes .vq{font-size:14px}
+.pinfo .vac{font-size:13px}
+.pinfo input,.pinfo textarea{font-size:16px!important;min-height:44px}
+.pinfo .send{min-height:44px!important;font-size:16px!important}
+.leaflet-container a.leaflet-popup-close-button{width:32px;height:32px;font-size:24px;line-height:30px;top:4px;right:4px}
+@media(max-width:760px){
+ .leaflet-popup-content{margin:14px 16px;max-width:calc(100vw - 80px)!important}
+ ul.list .votes.compact button{min-height:40px;font-size:15px}
+ ul.list li.hasv>button{padding-bottom:58px}
+ .howto{margin-top:4px}
+ .leaflet-control-zoom{display:none}
+ .legendbox.closed .legtog{font:700 15px var(--sans);min-height:44px;gap:8px}
+ .legendbox{max-width:calc(100vw - 24px)}
+}
 </style>
 </head>
 <body>
@@ -245,10 +299,17 @@ ul.list .votes.compact button[aria-pressed=true]{background:var(--yellow)}
       </form>
     </section>
     <section id="browse">
+      <div class="howto" id="howto" hidden>
+        <h2>How to map an issue</h2>
+        <ol><li>Press <b>Map your issue!</b></li><li>Tap the spot on the map. Drag the pin if it’s off.</li><li>Pick what you found, add a note or photo, and send it.</li></ol>
+        <p>The team reviews each report before it shows publicly. No account needed. Tap any orange lot to say whether it’s still vacant.</p>
+        <button type="button" class="btn" id="howtoOk">Got it</button>
+      </div>
+      <h2 class="sech">At a glance</h2>
       <div class="tally" id="tally"></div>
       <div class="note" id="pendNote" hidden></div>
       <p class="mute" id="pubNote" style="margin:10px 0 0" hidden>You’re seeing reports the team has reviewed. New reports appear after review.</p>
-      <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option><option value="pending" hidden>Waiting for review</option></select></div>
+      <label class="f" style="margin-top:16px" for="statusF">Show reports</label><div class="row" style="margin-top:4px"><select id="statusF"><option value="">Any status</option><option value="pending" hidden>Waiting for review</option></select></div>
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>
       <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Download CSV</button><button class="btn" type="button" id="chkCsvBtn">Vacancy checks CSV</button></div>

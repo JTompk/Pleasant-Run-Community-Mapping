@@ -146,7 +146,7 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
  return d}
 fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
  L.geoJSON(fc,{pane:'parcels',style:f=>PSTYLE[f.properties.vac||''],onEachFeature:(ft,l)=>{parcelLayers[ft.properties.id]=l;
-  l.on('click',e=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})}});
+  l.on('click',e=>{if(adding)return;L.popup({maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})}});
  for(const id in parcelLayers)place(id);
  const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
  map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;drawCommentPins();
@@ -161,7 +161,7 @@ const commentLayer=L.layerGroup();
 function drawCommentPins(){commentLayer.clearLayers();const ids=new Set([...Object.keys(comments),...(canEdit?pendComments.map(x=>x.parcel_id):[])]);
  for(const id of ids){const l=parcelLayers[id];if(!l)continue;const n=(comments[id]||[]).length,pn=canEdit?pendComments.filter(x=>x.parcel_id===id).length:0;
   const c=l.getBounds().getCenter();const m=L.marker(c,{icon:L.divIcon({className:'cmtpin'+(n?'':' pend'),html:BUBBLE+(n+pn>1?`<b>${n+pn}</b>`:''),iconSize:[22,20],iconAnchor:[11,18]}),title:(n+pn)+' comment'+(n+pn>1?'s':''),keyboard:true});
-  m.on('click',()=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(c).setContent(parcelPopup(l.feature.properties)).openOn(map)});m.addTo(commentLayer)}
+  m.on('click',()=>{if(adding)return;L.popup({maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]}).setLatLng(c).setContent(parcelPopup(l.feature.properties)).openOn(map)});m.addTo(commentLayer)}
  showComments();updateHeat()}
 // density heatmaps (off by default; switch on in the layers button)
 const HEAT={radius:30,blur:24,minOpacity:.3,maxZoom:17};
@@ -188,7 +188,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, bottom left</div></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true"><span>Legend</span><span class="chev" aria-hidden="true">▾</span></button><div class="legbody"><div class="leggrp">Reports</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="leggrp">Trail and land</div><div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, bottom left</div></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
@@ -214,7 +214,7 @@ function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!
 function render(){
  markers.clearLayers();if(window._updateHeat)window._updateHeat();if(window.sheetLabel)setTimeout(sheetLabel);
  const vis=visible();
- for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:280});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
+ for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
  $('tally').innerHTML=t.slice(0,4).map(([c,n])=>`<div>${icon(c.id,20)}<b>${n}</b>${c.name}</div>`).join('');
  t.forEach(([c,n])=>{const el=document.querySelector('[data-n="'+c.id+'"]');if(el)el.textContent=n||''});
@@ -230,7 +230,7 @@ function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setV
 function popup(r){
  const el=document.createElement('div');el.className='pop';
  const mine=r.reporter===myId;
- el.innerHTML=`<b>${esc(catOf(r.category).name)}</b>${r.severity?` · severity ${esc(r.severity)}`:''}<div class="meta">${esc(stName(r.status))} · ${esc(fmtDate(r.created_at))} · ${esc(r.reporter_name||'A neighbor')}</div><div class="desc" style="margin-top:6px;white-space:pre-wrap"></div>`;
+ el.innerHTML=`<b>${esc(catOf(r.category).name)}</b><div class="meta">${r.severity?`Severity ${esc(r.severity)} of 4 · `:''}${esc(stName(r.status))} · ${esc(fmtDate(r.created_at))} · ${esc(r.reporter_name||'A neighbor')}</div><div class="desc" style="margin-top:6px;white-space:pre-wrap"></div>`;
  el.querySelector('.desc').textContent=r.description||'';
  if(r.photo_path){const img=document.createElement('img');img.alt='Photo of the reported problem';el.appendChild(img);
   sb.storage.from('report-photos').createSignedUrl(r.photo_path,3600).then(({data})=>{if(data&&data.signedUrl)img.src=data.signedUrl})}
@@ -254,6 +254,7 @@ function confirmDel(r){const d=$('confirmDlg');$('confirmTxt').textContent=`Dele
 const mob=()=>innerWidth<=760;
 window.sheetLabel=sheetLabel;function sheetLabel(){const t=adding?(draft?'Finish your report':'Tap the map where you spotted it'):!$('loginBox').hidden?'Team sign-in':!$('nameBox').hidden?'Your name':(visible().length+(visible().length===1?' report':' reports')+' on the map');$('sheetLbl').textContent=t;$('sheetSub').hidden=!!(adding||$('browse').hidden)}
 function sheet(open){document.body.classList.toggle('sheet-open',open);document.body.classList.toggle('sheet-min',!open);$('sheetBtn').setAttribute('aria-expanded',open);if(open)$('side').scrollTop=0;sheetLabel()}
+{const h=$('howto');let seen=false;try{seen=localStorage.getItem('pr_howto')==='1'}catch(e){}h.hidden=seen;$('howtoOk').addEventListener('click',()=>{h.hidden=true;try{localStorage.setItem('pr_howto','1')}catch(e){}})}
 $('sheetBtn').addEventListener('click',()=>sheet(!document.body.classList.contains('sheet-open')));
 {let y0=null;const h=$('sheetBtn');h.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});h.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(Math.abs(dy)>30){e.preventDefault();sheet(dy<0)}})}
 sheet(!mob());
