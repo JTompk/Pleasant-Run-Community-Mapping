@@ -68,7 +68,8 @@ textarea{min-height:96px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1 1 auto}
 .leaflet-popup-content-wrapper{border-radius:14px}
-.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pinfo .vac.chk{background:#fff;border:1px dashed #d9822b}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
+.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pinfo .vac.blt{background:#eef1f4;color:#4a545e}.pinfo .tools{display:flex;gap:6px;flex-wrap:wrap}.pinfo .tools button{font-size:13px;min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #d5dbe0;background:#fff;cursor:pointer}.pinfo .tools button:hover{border-color:#1f8a55}
+.pinfo .vac.chk{background:#fff;border:1px dashed #d9822b}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
 .pop{font:14px/1.45 "Public Sans",system-ui,sans-serif;max-width:260px}
 .pop b{font-size:15px}
 .pop img{width:100%;border-radius:6px;margin-top:6px;display:block}
@@ -146,7 +147,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option></select></div>
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>
-      <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Copy all as CSV</button></div>
+      <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Download CSV</button><button class="btn" type="button" id="chkCsvBtn">Vacancy checks CSV</button></div>
       <p class="mute" style="margin:8px 0 0">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Parcels, land use, assessor classes and building footprints: City of Indianapolis / Marion County. Open source on <a href="https://github.com/JTompk/Pleasant-Run-Community-Mapping">GitHub</a>.</p>
     </section>
   </aside>

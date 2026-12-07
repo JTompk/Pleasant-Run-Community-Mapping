@@ -61,23 +61,42 @@ let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){m
 // parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
 const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map),parcelsCheck=L.layerGroup().addTo(map);
 map.createPane('parcels');map.getPane('parcels').style.zIndex=350;
-function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';
- d.innerHTML=`<b></b>${p.vac==='vacant'?'<div><span class="vac">Likely vacant</span></div>':p.vac==='check'?'<div><span class="vac chk">Needs a look</span></div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div>`;
+const ANS={vacant:'Still vacant',built:'Built / in use',unsure:'Not sure'};
+const checks={};// parcel id -> newest check
+const parcelLayers={};// parcel id -> leaflet layer
+const fmtD=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+function effective(p){const c=checks[p.id];if(c&&c.answer==='vacant')return 'cvac';if(c&&c.answer==='built')return 'built';return p.vac||''}
+const PSTYLE={cvac:{color:'#a85a10',weight:2,dashArray:null,fillColor:'#f2a33a',fillOpacity:.7},vacant:{color:'#d9822b',weight:1,dashArray:null,fillColor:'#f2a33a',fillOpacity:.5},check:{color:'#d9822b',weight:1.6,dashArray:'4 3',fillColor:'#f2a33a',fillOpacity:.12},built:{color:'#8a949e',weight:1,dashArray:null,fillColor:'#c5ccd3',fillOpacity:.35},'':{color:'#8a949e',weight:.6,opacity:.8,dashArray:null,fill:true,fillColor:'#000',fillOpacity:0}};
+function place(id){const l=parcelLayers[id];if(!l)return;const st=effective(l.feature.properties);l.setStyle(PSTYLE[st]);
+ const grp=st==='cvac'||st==='vacant'?parcelsVacant:st==='check'?parcelsCheck:parcelsAll;
+ for(const g of [parcelsVacant,parcelsCheck,parcelsAll])if(g!==grp&&g.hasLayer(l))g.removeLayer(l);if(!grp.hasLayer(l))grp.addLayer(l)}
+function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';const st=effective(p),c=checks[p.id];
+ const badge=st==='cvac'?'<span class="vac">Confirmed vacant</span>':st==='vacant'?'<span class="vac">Likely vacant</span>':st==='check'?'<span class="vac chk">Needs a look</span>':st==='built'?'<span class="vac blt">Team says built / in use</span>':'';
+ d.innerHTML=`<b></b>${badge?'<div>'+badge+'</div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="tc" style="margin-top:6px"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div><div class="ask"></div>`;
  d.querySelector('b').textContent=p.addr||'Parcel';
- d.querySelector('.w').textContent=p.why||'';
+ d.querySelector('.w').textContent=(st==='check'||st===p.vac)?(p.why||''):'';
  d.querySelector('.u').textContent='Land use (2025): '+(p.lu||'unknown')+(p.ac?` · ${p.ac} acres`:'');
  d.querySelector('.c').textContent=p.cls?'Assessor (Jan 2026): '+p.cls:'';
- d.querySelector('.mute').textContent='Parcel '+p.id+(p.bsf?` · building footprint about ${p.bsf.toLocaleString()} sq ft`:'');return d}
+ if(c){d.querySelector('.tc').textContent=`Team check: ${ANS[c.answer]} · ${c.checker_name||'a contributor'} · ${fmtD(c.created_at)}${c.note?' · “'+c.note+'”':''}`}
+ d.querySelector('.mute').textContent='Parcel '+p.id+(p.bsf?` · building footprint about ${p.bsf.toLocaleString()} sq ft`:'');
+ const ask=d.querySelector('.ask');
+ if(canWrite){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><input type="text" maxlength="500" placeholder="Optional note, e.g. new house going up" style="margin-top:6px;width:100%;font-size:14px;padding:6px 8px;border:1px solid #ddd;border-radius:6px">';
+  ask.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.disabled=true;
+   const row={parcel_id:p.id,answer:b.dataset.a,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||null};
+   const {data,error}=await sb.from('parcel_checks').insert(row).select().single();
+   if(error){toast('Could not save: '+error.message);b.disabled=false;return}
+   checks[p.id]=data;place(p.id);map.closePopup();toast('Thanks! Check saved.')})}
+ else if(!session)ask.innerHTML='<div class="mute" style="color:#6b7680;margin-top:6px">Sign in to confirm whether it\'s still vacant.</div>';
+ return d}
 fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
- const styles={vacant:{color:'#d9822b',weight:1,fillColor:'#f2a33a',fillOpacity:.5},check:{color:'#d9822b',weight:1.6,dashArray:'4 3',fillColor:'#f2a33a',fillOpacity:.12},'':{color:'#8a949e',weight:.6,opacity:.8,fill:true,fillOpacity:0}};
- const mk=(feats,st)=>L.geoJSON({type:'FeatureCollection',features:feats},{pane:'parcels',style:styles[st],
-  onEachFeature:(ft,l)=>l.on('click',e=>{if(adding)return;L.popup({maxWidth:270}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})});
- mk(fc.features.filter(f=>!f.properties.vac),'').addTo(parcelsAll);
- mk(fc.features.filter(f=>f.properties.vac==='vacant'),'vacant').addTo(parcelsVacant);
- mk(fc.features.filter(f=>f.properties.vac==='check'),'check').addTo(parcelsCheck);
+ L.geoJSON(fc,{pane:'parcels',style:f=>PSTYLE[f.properties.vac||''],onEachFeature:(ft,l)=>{parcelLayers[ft.properties.id]=l;
+  l.on('click',e=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})}});
+ for(const id in parcelLayers)place(id);
  const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
  map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
-}).catch(()=>{});
+}).catch(e=>console.error(e));
+async function loadChecks(){const {data,error}=await sb.from('parcel_checks').select('*').order('created_at',{ascending:true}).limit(10000);if(error)return;
+ for(const k in checks)delete checks[k];for(const c of data)checks[c.parcel_id]=c;for(const id in parcelLayers)place(id)}
 const parcelToggle={all:true};
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
@@ -93,7 +112,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Likely vacant</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
@@ -188,6 +207,10 @@ $('csvBtn').addEventListener('click',()=>{const cols=['id','category','severity'
  const blob=new Blob([[cols,...rows].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`pleasant-run-reports-${new Date().toLocaleDateString('en-CA')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 
+$('chkCsvBtn').addEventListener('click',()=>{const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const rows=Object.values(checks).map(c=>{const l=parcelLayers[c.parcel_id],p=l?l.feature.properties:{};return [c.parcel_id,p.addr||'',ANS[c.answer],c.note||'',c.checker_name||'',c.created_at,p.vac==='vacant'?'likely vacant':p.vac==='check'?'needs a look':'',p.cls||'',p.lu||'']});
+ const blob=new Blob([[['parcel','address','team_answer','note','checked_by','checked_at','data_status','assessor_class','land_use_2025'],...rows].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});
+ const a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download=`pleasant-run-vacancy-checks-${new Date().toLocaleDateString('en-CA')}.csv`;a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),1000)});
 // sign in
 $('signBtn').addEventListener('click',async()=>{if(session){await sb.auth.signOut();return}panel('loginBox');$('loginMsg').textContent='';$('email').focus()});
 $('loginCancel').addEventListener('click',()=>panel('browse'));
@@ -206,11 +229,12 @@ async function loadReports(){
  reports=data;render();
  const h=location.hash.match(/^#r-([\w-]+)$/);if(h&&!openReport._done){openReport._done=true;openReport(h[1])}
 }
-function subscribe(){if(channel)return;channel=sb.channel('reports-live').on('postgres_changes',{event:'*',schema:'public',table:'reports'},p=>{
- if(p.eventType==='DELETE')reports=reports.filter(r=>r.id!==p.old.id);else{const i=reports.findIndex(r=>r.id===p.new.id);if(i>=0)reports[i]=p.new;else reports.push(p.new)}render()}).subscribe()}
+function subscribe(){if(channel)return;const onChg=p=>{
+ if(p.table==='parcel_checks'){if(p.eventType==='INSERT'){checks[p.new.parcel_id]=p.new;place(p.new.parcel_id)}else loadChecks();return}
+ if(p.eventType==='DELETE')reports=reports.filter(r=>r.id!==p.old.id);else{const i=reports.findIndex(r=>r.id===p.new.id);if(i>=0)reports[i]=p.new;else reports.push(p.new)}render()};channel=sb.channel('reports-live').on('postgres_changes',{event:'*',schema:'public',table:'reports'},onChg).on('postgres_changes',{event:'*',schema:'public',table:'parcel_checks'},onChg).subscribe()}
 
 async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canWrite=false;canEdit=false;
- if(!s){if(channel){sb.removeChannel(channel);channel=null}reports=[];showWho();$('addBtn').hidden=true;$('teamTools').hidden=true;setStatus('Sign in with your invited email to see and add reports.');render();return}
+ if(!s){if(channel){sb.removeChannel(channel);channel=null}reports=[];for(const k in checks)delete checks[k];for(const id in parcelLayers)place(id);showWho();$('addBtn').hidden=true;$('teamTools').hidden=true;setStatus('Sign in with your invited email to see and add reports.');render();return}
  let {data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();
  if(!error&&!data){const j=await sb.rpc('ensure_member');if(!j.error)({data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle())}
  if(error){showWho();$('addBtn').hidden=true;setStatus(/does not exist|schema cache|Could not find/i.test(error.message)?'Signed in as '+s.user.email+', but the database isn’t set up yet. Run supabase/schema.sql in the Supabase SQL Editor.':'Signed in as '+s.user.email+', but your membership couldn’t be checked: '+error.message,true);render();return}
@@ -219,7 +243,7 @@ async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canWrite=fal
  if(!me){setStatus('Signed in as '+s.user.email+', but this account isn’t a contributor yet. Ask the team to add you.',true);render();return}
  setStatus(null);
  if(!me.display_name){panel('nameBox');$('dispName').value=(s.user.email||'').split('@')[0]}
- await loadReports();subscribe();
+ await loadReports();subscribe();loadChecks();
 }
 if(!sb){setStatus('The map is not connected to its database yet (see js/config.js).',true);render();return}
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(()=>onSession(s),0)});

@@ -16,7 +16,8 @@ maintenance needs, and community assets. Built by and for People for Pleasant Ru
 | --- | --- |
 | Anyone with the link | See the trail map and a sign-in button |
 | Contributor (anyone you invite) | See all pins, add pins with a photo, edit or delete their own |
-| Editor (team leads) | Everything above, plus set status (New, Verified, Referred, Workday planned, Fixed), delete any pin, download all reports as CSV |
+| Contributor, continued | On any parcel pop-up, answer “Is it still vacant?” (Yes / Built / Not sure) with an optional note |
+| Editor (team leads) | Everything above, plus set status (New, Verified, Referred, Workday planned, Fixed), delete any pin, download all reports and vacancy checks as CSV |
 
 ## One-time setup
 
@@ -41,6 +42,9 @@ maintenance needs, and community assets. Built by and for People for Pleasant Ru
 
 Supabase's built-in email sender is limited to a few emails an hour. That's fine for a small beta; for a bigger
 invite list, connect a free SMTP provider under **Authentication > Emails > SMTP Settings**.
+
+## Parcels and vacancy
+`data/parcels.json` holds parcels within 500 ft of the trail. *Likely vacant* means the Marion County assessor (Jan 2026) classes the parcel as vacant land (classes 300, 400, 409, 500) and no building footprint over 400 sq ft (Dec 2025) sits on it. *Needs a look* means the 2025 land use map, the assessor and the footprints disagree. Team checks saved on the map override both.
 
 ## Changing things
 - Supabase address and public key: `js/config.js` (the publishable key is meant to be public; access is

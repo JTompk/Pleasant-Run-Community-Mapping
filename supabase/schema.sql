@@ -123,11 +123,39 @@ drop policy if exists "photos delete" on storage.objects;
 create policy "photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'report-photos' and (public.is_editor() or (storage.foldername(name))[1] = auth.uid()::text));
 
+-- 3b. Vacancy checks: team members confirm whether a parcel is still vacant
+create table if not exists public.parcel_checks (
+  id uuid primary key default gen_random_uuid(),
+  parcel_id text not null,
+  answer text not null check (answer in ('vacant','built','unsure')),
+  note text check (char_length(note) <= 500),
+  checked_by uuid default auth.uid() references auth.users on delete set null,
+  checker_name text,
+  created_at timestamptz not null default now()
+);
+create index if not exists parcel_checks_parcel on public.parcel_checks (parcel_id, created_at desc);
+create or replace function public.guard_check() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin new.checked_by := auth.uid(); new.created_at := now(); return new; end $$;
+drop trigger if exists guard_check on public.parcel_checks;
+create trigger guard_check before insert on public.parcel_checks for each row execute function public.guard_check();
+alter table public.parcel_checks enable row level security;
+drop policy if exists "checks read" on public.parcel_checks;
+create policy "checks read" on public.parcel_checks for select to authenticated using (public.is_member());
+drop policy if exists "checks insert" on public.parcel_checks;
+create policy "checks insert" on public.parcel_checks for insert to authenticated with check (public.is_member());
+drop policy if exists "checks delete" on public.parcel_checks;
+create policy "checks delete" on public.parcel_checks for delete to authenticated using (public.is_editor() or checked_by = auth.uid());
+do $$ begin
+  alter publication supabase_realtime add table public.parcel_checks;
+exception when duplicate_object then null; end $$;
+
 -- 4. Table access for signed-in users (newer Supabase projects don't grant this automatically).
 -- Row-level security above still decides which rows each person can see or change.
 grant usage on schema public to authenticated;
 grant select, update on public.members to authenticated;
 grant select, insert, update, delete on public.reports to authenticated;
+grant select, insert, delete on public.parcel_checks to authenticated;
 grant execute on function public.is_member(), public.is_editor(), public.ensure_member() to authenticated;
 
 -- 5. Make yourself an editor (replace the email, then run just this line):
