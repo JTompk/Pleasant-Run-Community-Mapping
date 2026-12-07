@@ -1,5 +1,6 @@
 const VER=((document.currentScript&&document.currentScript.src.split('v=')[1])||'1');
 (async()=>{
+let votes={};
 const CATS=[
  {id:'dumping',name:'Dumping or trash',c:'#c0392b'},
  {id:'encampment',name:'Encampment',c:'#7b52ab'},
@@ -191,7 +192,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true"><span>Legend</span><span class="chev" aria-hidden="true">▾</span></button><div class="legbody"><div class="leggrp">Reports</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,20)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="leggrp">Trail and land</div><div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, ${innerWidth<=760?'top':'bottom'} left</div></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true"><span>Legend</span><span class="chev" aria-hidden="true">▾</span></button><div class="legbody"><div class="leggrp">Reports</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,20)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legnote">Bigger icon = more serious or more 👍. <span class="halo-key"></span> red ring = severity 3 or 4.</div><div class="leggrp">Trail and land</div><div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, ${innerWidth<=760?'top':'bottom'} left</div></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
@@ -211,14 +212,17 @@ $('sevPick').innerHTML=[1,2,3,4].map(n=>`<button type="button" class="chip" aria
 $('catPick').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;pickCat=b.dataset.c;[...$('catPick').children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('encNote').hidden=pickCat!=='encampment';if(draftMarker)draftMarker.setIcon(pinIcon(pickCat,'draft'))});
 $('sevPick').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;pickSev=+b.dataset.s;[...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed',x===b))});
 
-const pinIcon=(cat,st)=>L.divIcon({className:'pinwrap'+(st==='fixed'?' fixed':'')+(st==='draft'?' draft':''),html:icon(cat,28),iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-12]});
+// importance: severity sets size, net thumbs-up adds a little; open trouble spots at 3+ get a red halo
+const rankOf=r=>{const v=votes[r.id]||{up:0,down:0};return (r.severity||2)+Math.min(2,Math.max(0,(v.up-v.down)/2))};
+const pinIcon=(cat,st,r)=>{let z=28,cls='';if(r){const k=rankOf(r);z=Math.round(20+(k-1)*7);if(st!=='fixed'&&cat!=='asset'&&k>=3)cls=k>=4?' hot hot2':' hot'}if(st==='fixed')z=Math.min(z,24);
+ return L.divIcon({className:'pinwrap'+cls+(st==='fixed'?' fixed':'')+(st==='draft'?' draft':''),html:icon(cat,z),iconSize:[z,z],iconAnchor:[z/2,z/2],popupAnchor:[0,-z/2+2]})};
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
 
 function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!statusF||(statusF==='pending'?r.approved===false:(r.status||'new')===statusF&&r.approved!==false)))}
 function render(){
  markers.clearLayers();if(window._updateHeat)window._updateHeat();if(window.sheetLabel)setTimeout(sheetLabel);
  const vis=visible();
- for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
+ for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status,r),zIndexOffset:r.status==='fixed'?-2000:Math.round(rankOf(r)*1000),title:catOf(r.category).name+' · severity '+(r.severity||'?')+' of 4',riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
  $('tally').innerHTML=t.slice(0,4).map(([c,n])=>`<div>${icon(c.id,20)}<b>${n}</b>${c.name}</div>`).join('');
  t.forEach(([c,n])=>{const el=document.querySelector('[data-n="'+c.id+'"]');if(el)el.textContent=n||''});
@@ -326,7 +330,7 @@ $('nameForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('
 function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Team sign-in'}
 
 // thumbs up / down: one per device per report
-let votes={};const voterId=(()=>{try{let v=localStorage.getItem('pr_voter');if(!v){v=crypto.randomUUID();localStorage.setItem('pr_voter',v)}return v}catch(e){return crypto.randomUUID()}})();
+const voterId=(()=>{try{let v=localStorage.getItem('pr_voter');if(!v){v=crypto.randomUUID();localStorage.setItem('pr_voter',v)}return v}catch(e){return crypto.randomUUID()}})();
 async function loadVotes(){const {data,error}=await sb.rpc('report_vote_totals',{p_voter:voterId});if(error)return;votes={};for(const v of data)votes[v.report_id]=v;render()}
 function voteBar(r,compact){const w=document.createElement('div');w.className='votes'+(compact?' compact':'');w.dataset.rid=r.id;
  const draw=w._draw=()=>{const v=votes[r.id]||{up:0,down:0,mine:null};w.innerHTML=`${compact?'':'<span class="vq">Seen it too?</span>'}<button type="button" data-v="1" aria-pressed="${v.mine===1}" aria-label="Thumbs up: I see this too">👍 <b>${v.up}</b></button><button type="button" data-v="-1" aria-pressed="${v.mine===-1}" aria-label="Thumbs down: not accurate or already fixed">👎 <b>${v.down}</b></button>`};

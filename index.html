@@ -266,6 +266,12 @@ textarea,select,input[type=text],input[type=email],input[type=password]{font-siz
 .leggrp{margin:10px 0 2px}
 @media(max-width:760px){.leaflet-top.leaflet-right .legendbox{margin:10px 10px 0 0}.leaflet-control-scale{display:none}.legendbox .legtog{font-size:16px}}
 @media(max-width:760px){.leaflet-top.leaflet-left{z-index:1001}.leaflet-top.leaflet-left .leaflet-control-layers{margin-top:8px}.leaflet-control-layers-expanded{max-height:calc(100vh - 330px);overflow-y:auto}}
+.pinwrap.hot{border-radius:50%;box-shadow:0 0 0 3px rgba(215,40,47,.55),0 0 12px 4px rgba(215,40,47,.35)}
+.pinwrap.hot2{box-shadow:0 0 0 4px rgba(215,40,47,.8),0 0 18px 7px rgba(215,40,47,.45);animation:halo 1.8s ease-in-out infinite}
+@keyframes halo{50%{box-shadow:0 0 0 6px rgba(215,40,47,.5),0 0 24px 10px rgba(215,40,47,.25)}}
+@media(prefers-reduced-motion:reduce){.pinwrap.hot2{animation:none}}
+.halo-key{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;box-shadow:0 0 0 3px rgba(215,40,47,.7);margin:0 3px 0 2px}
+.legendbox .legnote{display:block;font-size:13px;line-height:1.35;color:#4a4546;margin:6px 0 2px}
 </style>
 </head>
 <body>
@@ -337,8 +343,8 @@ textarea,select,input[type=text],input[type=email],input[type=password]{font-siz
 <dialog id="confirmDlg"><p id="confirmTxt" style="margin-top:0"></p><div class="row"><button class="btn warn" id="confirmYes" type="button">Delete</button><button class="btn" id="confirmNo" type="button">Keep</button></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/vendor/leaflet-heat.js?v=202612072209"></script>
-<script src="js/config.js?v=202612072209"></script>
-<script src="js/app.js?v=202612072209"></script>
+<script src="js/vendor/leaflet-heat.js?v=202612072210"></script>
+<script src="js/config.js?v=202612072210"></script>
+<script src="js/app.js?v=202612072210"></script>
 </body>
 </html>
