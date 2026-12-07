@@ -48,11 +48,25 @@ function drawSimple(){simple.clearLayers();const add=l=>l.addTo(simple);
  const streets=G.streets.map(decode);add(L.polyline(streets,{color:stc,weight:5,interactive:false}));add(L.polyline(streets,{color:st,weight:3,interactive:false}));
  const roads=G.roads.map(r=>decode(r[1]));add(L.polyline(roads,{color:rdc,weight:8,interactive:false}));add(L.polyline(roads,{color:rd,weight:5.5,interactive:false}));}
 drawSimple();
+// aerial photos (Indiana statewide orthoimagery 2022-25, CC0) shown only inside the study corridor
+const AER='https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer/exportImage';
+map.createPane('aerial');const aerPane=map.getPane('aerial');aerPane.style.zIndex=250;aerPane.style.pointerEvents='none';
+const AerialLayer=L.TileLayer.extend({getTileUrl(c){const s=this.getTileSize(),crs=L.CRS.EPSG3857,
+ nw=crs.project(map.unproject(L.point(c.x*s.x,c.y*s.y),c.z)),se=crs.project(map.unproject(L.point((c.x+1)*s.x,(c.y+1)*s.y),c.z));
+ return `${AER}?bbox=${nw.x},${se.y},${se.x},${nw.y}&bboxSR=3857&imageSR=3857&size=${s.x},${s.y}&format=jpg&f=image`}});
+const aerial=new AerialLayer('',{pane:'aerial',maxZoom:19,maxNativeZoom:19,attribution:'Aerial imagery: <a href="https://www.in.gov/gis/">Indiana Geographic Information Office</a> (CC0)'});
+let studyRings=null;
+function clipAerial(){if(!studyRings){aerPane.style.clipPath='polygon(0 0,0 0,0 0)';return}
+ const d=studyRings.map(r=>'M'+r.map(ll=>{const p=map.latLngToLayerPoint(ll);return p.x.toFixed(1)+' '+p.y.toFixed(1)}).join('L')+'Z').join(' ');
+ aerPane.style.clipPath=`path(evenodd,'${d}')`;aerPane.style.opacity=''}
+map.on('zoomstart',()=>{aerPane.style.opacity='0'});map.on('zoomend viewreset',clipAerial);
+clipAerial();aerial.addTo(map);
 // fade everything outside the study corridor with a 50% white veil
 map.createPane('veil');map.getPane('veil').style.zIndex=300;map.getPane('veil').style.pointerEvents='none';
 fetch('data/studyarea.json').then(r=>r.json()).then(g=>{
  const flip=ring=>ring.map(([x,y])=>[y,x]);
  const holes=(g.type==='MultiPolygon'?g.coordinates:[g.coordinates]).flatMap(poly=>[flip(poly[0])]);
+ studyRings=holes;clipAerial();
  L.polygon([[[89,-179.9],[89,179.9],[-89,179.9],[-89,-179.9]],...holes],{pane:'veil',stroke:false,fillColor:'#ffffff',fillOpacity:.5,interactive:false}).addTo(map);
  L.polygon(holes,{pane:'veil',color:'#1f8a55',weight:1.2,opacity:.5,dashArray:'6 5',fill:false,interactive:false}).addTo(map);
 }).catch(()=>{});
@@ -63,7 +77,7 @@ function drawGreenway(){greenway.clearLayers();
  L.polyline(trailLines,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(greenway);
  L.polyline(trailLines,{color:css('--trail'),weight:5.5,interactive:false,lineCap:'round'}).addTo(greenway);}
 drawGreenway();
-const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},null,{position:'bottomleft'}).addTo(map);
+const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},{'Aerial photos in the study area':aerial},{position:'bottomleft'}).addTo(map);
 let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){map.removeLayer(hot);osm.addTo(map);greenway.eachLayer(l=>l.bringToFront())}});
 
 // parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
