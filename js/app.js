@@ -35,9 +35,12 @@ const map=L.map('map',{minZoom:12,maxZoom:19});
 map.attributionControl.setPrefix(false);
 
 // basemaps: live OpenStreetMap tiles, or the simplified drawing used in the first preview
-const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+const OSMA='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const voyager=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:OSMA+' © <a href="https://carto.com/attributions">CARTO</a>'});
+const hot=L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:19,attribution:OSMA+', style by <a href="https://www.hotosm.org/">Humanitarian OSM Team</a>'});
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSMA});
 const simple=L.layerGroup();
-osm.addTo(map);
+voyager.addTo(map);
 let G;
 try{G=await (await fetch('data/greenway.json')).json()}catch(e){setStatus('Could not load the greenway outline.',true);return}
 function drawSimple(){simple.clearLayers();const add=l=>l.addTo(simple);
@@ -53,12 +56,12 @@ function drawGreenway(){greenway.clearLayers();
  L.polyline(trailLines,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(greenway);
  L.polyline(trailLines,{color:css('--trail'),weight:5.5,interactive:false,lineCap:'round'}).addTo(greenway);}
 drawGreenway();
-L.control.layers({'Street map':osm,'Simple map':simple},null,{position:'bottomleft'}).addTo(map);
+const layerCtl=L.control.layers({'Friendly (CARTO Voyager)':voyager,'Community (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},null,{position:'bottomleft'}).addTo(map);
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
 map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{padding:[20,20]});
 map.setMaxBounds(tb.pad(0.6));
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawSimple();drawGreenway()});
+
 
 // state
 const sb=(window.supabase&&CFG.supabaseUrl)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
@@ -95,7 +98,7 @@ function render(){
  t.forEach(([c,n])=>{const el=document.querySelector('[data-n="'+c.id+'"]');if(el)el.textContent=n||''});
  $('listH').textContent=vis.length===reports.length?`Reports (${reports.length})`:`Reports (${vis.length} of ${reports.length})`;
  const list=vis.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${!session?'Sign in to see reports.':reports.length?'No reports match these filters.':'No reports yet. Use “Report a problem” to add the first one.'}</li>`;
+ $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${!session?'Sign in to see reports.':reports.length?'No reports match these filters.':'No issues yet. Tap “Map your issue!” to add the first one.'}</li>`;
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openReport(b.dataset.id)});
 function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
@@ -123,7 +126,7 @@ function confirmDel(r){const d=$('confirmDlg');$('confirmTxt').textContent=`Dele
 // adding flow
 function panel(which){for(const id of ['formBox','browse','loginBox','nameBox'])$(id).hidden=id!==which}
 function startAdd(){adding=true;draft=null;pickCat=null;pickSev=null;$('form').reset();[...$('catPick').children,...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed','false'));$('encNote').hidden=true;
- panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where the problem is. You can drag the pin to adjust it.';$('addBtn').disabled=true;map.closePopup();if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
+ panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where you spotted it. You can drag the pin to adjust.';$('addBtn').disabled=true;map.closePopup();if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
 function endAdd(){adding=false;draft=null;if(draftMarker){map.removeLayer(draftMarker);draftMarker=null}panel('browse');document.body.classList.remove('adding');$('addBtn').disabled=false}
 function nearestTrailM(ll){let best=1e9;for(const line of trailLines)for(const p of line){const d=map.distance(ll,p);if(d<best)best=d}return best}
 map.on('click',e=>{if(!adding)return;draft=e.latlng;
@@ -147,9 +150,9 @@ $('form').addEventListener('submit',async e=>{e.preventDefault();
   const row={lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),category:pickCat,severity:pickSev,description:$('desc').value.trim().slice(0,1000)||null,photo_path,reporter_name:(me&&me.display_name)||null};
   const {data,error}=await sb.from('reports').insert(row).select().single();if(error)throw error;
   if(!reports.some(r=>r.id===data.id))reports.push(data);render();
-  endAdd();toast('Report saved. Thank you!');
+  endAdd();toast('Thanks! Your issue is on the map.');
  }catch(err){console.error(err);toast('Could not save: '+(err.message||'try again'))}
- finally{btn.disabled=false;btn.textContent='Save report'}
+ finally{btn.disabled=false;btn.textContent='Add it to the map'}
 });
 
 $('csvBtn').textContent='Download CSV';
