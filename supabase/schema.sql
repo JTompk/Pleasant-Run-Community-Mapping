@@ -1,5 +1,5 @@
 -- Pleasant Run Community Mapping: database setup
--- Paste this whole file into Supabase > SQL Editor > New query, then click Run.
+-- Paste this whole file into Supabase > SQL Editor > New query, then click Run (safe to run again).
 -- Safe to run again: it only creates what is missing.
 
 -- 1. Members: everyone invited gets a row (role 'contributor'); promote team leads to 'editor'.
@@ -160,3 +160,106 @@ grant execute on function public.is_member(), public.is_editor(), public.ensure_
 
 -- 5. Make yourself an editor (replace the email, then run just this line):
 -- update public.members set role = 'editor' where user_id = (select id from auth.users where email = 'jeffery@proformus.com');
+
+-- =====================================================================
+-- 6. PUBLIC MODE (Dec 2026): anyone can view the map and submit, no sign-in.
+--    New pins and vacancy checks from the public wait for an editor to approve.
+--    Encampment pins are never shown to the public. Each device/IP is rate limited.
+-- =====================================================================
+-- existing rows count as approved; new rows default to pending
+alter table public.reports add column if not exists approved boolean not null default true;
+alter table public.reports alter column approved set default false;
+alter table public.reports add column if not exists ip_hash text;
+alter table public.parcel_checks add column if not exists approved boolean not null default true;
+alter table public.parcel_checks alter column approved set default false;
+alter table public.parcel_checks add column if not exists ip_hash text;
+
+create or replace function public.client_ip_hash() returns text
+language sql stable as
+$$ select md5(coalesce(split_part(current_setting('request.headers', true)::json->>'x-forwarded-for', ',', 1), 'unknown')) $$;
+
+create or replace function public.guard_report() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  if tg_op = 'INSERT' then
+    new.reporter := auth.uid();
+    new.created_at := now();
+    if public.is_editor() then
+      new.approved := true;
+    else
+      new.status := 'new';
+      new.approved := false;
+      new.ip_hash := public.client_ip_hash();
+      if (select count(*) from public.reports where ip_hash = new.ip_hash and created_at > now() - interval '1 hour') >= 10 then
+        raise exception 'Too many reports from this device in the last hour. Please try again later.';
+      end if;
+    end if;
+  elsif not public.is_editor() and (new.status is distinct from old.status or new.approved is distinct from old.approved) then
+    raise exception 'Only editors can change status or approve';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+create or replace function public.guard_check() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  new.checked_by := auth.uid();
+  new.created_at := now();
+  if public.is_editor() then
+    new.approved := true;
+  else
+    new.approved := false;
+    new.ip_hash := public.client_ip_hash();
+    if (select count(*) from public.parcel_checks where ip_hash = new.ip_hash and created_at > now() - interval '1 hour') >= 30 then
+      raise exception 'Too many checks from this device in the last hour. Please try again later.';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_check_upd on public.parcel_checks;
+
+-- reports: public sees approved, non-encampment pins; editors see everything
+drop policy if exists "reports read" on public.reports;
+create policy "reports read" on public.reports for select to anon, authenticated
+  using (public.is_editor() or (approved and category <> 'encampment'));
+drop policy if exists "reports insert" on public.reports;
+create policy "reports insert" on public.reports for insert to anon, authenticated with check (true);
+drop policy if exists "reports update" on public.reports;
+create policy "reports update" on public.reports for update to authenticated using (public.is_editor()) with check (public.is_editor());
+drop policy if exists "reports delete" on public.reports;
+create policy "reports delete" on public.reports for delete to authenticated using (public.is_editor());
+
+-- vacancy checks: public sees approved checks; editors see and approve all
+drop policy if exists "checks read" on public.parcel_checks;
+create policy "checks read" on public.parcel_checks for select to anon, authenticated using (public.is_editor() or approved);
+drop policy if exists "checks insert" on public.parcel_checks;
+create policy "checks insert" on public.parcel_checks for insert to anon, authenticated with check (true);
+drop policy if exists "checks update" on public.parcel_checks;
+create policy "checks update" on public.parcel_checks for update to authenticated using (public.is_editor()) with check (public.is_editor());
+drop policy if exists "checks delete" on public.parcel_checks;
+create policy "checks delete" on public.parcel_checks for delete to authenticated using (public.is_editor());
+
+-- photos: anyone may upload into public/; viewable once their report is approved (editors see all)
+drop policy if exists "photos read" on storage.objects;
+create policy "photos read" on storage.objects for select to anon, authenticated
+  using (bucket_id = 'report-photos' and (public.is_editor() or exists (
+    select 1 from public.reports r where r.photo_path = storage.objects.name and r.approved and r.category <> 'encampment')));
+drop policy if exists "photos upload" on storage.objects;
+create policy "photos upload" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'report-photos' and (storage.foldername(name))[1] = 'public');
+drop policy if exists "photos delete" on storage.objects;
+create policy "photos delete" on storage.objects for delete to authenticated using (bucket_id = 'report-photos' and public.is_editor());
+
+-- table access (row rules above still apply); the anon role never sees ip_hash
+grant usage on schema public to anon, authenticated;
+revoke select on public.reports from anon;
+grant select (id, lat, lng, category, severity, description, photo_path, status, reporter, reporter_name, approved, created_at, updated_at) on public.reports to anon;
+grant insert (id, lat, lng, category, severity, description, photo_path, reporter_name) on public.reports to anon;
+revoke select on public.parcel_checks from anon;
+grant select (id, parcel_id, answer, note, checker_name, approved, created_at) on public.parcel_checks to anon;
+grant insert (id, parcel_id, answer, note, checker_name) on public.parcel_checks to anon;
+grant select, insert, update, delete on public.reports, public.parcel_checks to authenticated;
+grant execute on function public.is_editor(), public.is_member() to anon, authenticated;
+
+notify pgrst, 'reload schema';

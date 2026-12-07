@@ -68,7 +68,8 @@ textarea{min-height:96px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1 1 auto}
 .leaflet-popup-content-wrapper{border-radius:14px}
-.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pinfo .vac.uns{background:#efe9fb;color:#4b2f8a}.pinfo .vac.blt{background:#eef1f4;color:#4a545e}.pinfo .tools{display:flex;gap:6px;flex-wrap:wrap}.pinfo .tools button{font-size:13px;min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #d5dbe0;background:#fff;cursor:pointer}.pinfo .tools button:hover{border-color:#1f8a55}
+.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pend{display:inline-block;background:#fff4d6;color:#7a5600;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px}.approve{background:#1f8a55!important;color:#fff!important;border-color:#1f8a55!important}
+.pinfo .vac.uns{background:#efe9fb;color:#4b2f8a}.pinfo .vac.blt{background:#eef1f4;color:#4a545e}.pinfo .tools{display:flex;gap:6px;flex-wrap:wrap}.pinfo .tools button{font-size:13px;min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #d5dbe0;background:#fff;cursor:pointer}.pinfo .tools button:hover{border-color:#1f8a55}
 .pinfo .vac.chk{background:#fff;border:1px dashed #d9822b}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
 .pop{font:14px/1.45 "Public Sans",system-ui,sans-serif;max-width:260px}
 .pop b{font-size:15px}
@@ -106,7 +107,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 <header>
   <h1>Pleasant Run problem map<small>People for Pleasant Run · beta inventory of trail problems</small></h1>
   <span id="who" class="who"></span>
-  <button class="btn ghost" id="signBtn" type="button">Sign in</button>
+  <button class="btn ghost" id="signBtn" type="button">Team sign-in</button>
   <button class="btn pri" id="addBtn" type="button" hidden>Map your issue!</button>
 </header>
 <main>
@@ -115,7 +116,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <section id="loginBox" hidden>
       <form id="loginForm" novalidate>
         <h2>Sign in</h2>
-        <p class="mute" style="margin:0">This map is invite-only during the beta. Enter the email address the People for Pleasant Run team invited, and we'll email you a sign-in link.</p>
+        <p class="mute" style="margin:0">For People for Pleasant Run editors only. Anyone can map an issue without signing in.</p>
         <label class="f">Email<input type="email" id="email" autocomplete="email" required></label>
         <div class="row"><button class="btn go" type="submit" id="sendLink">Email me a link</button><button class="btn" type="button" id="loginCancel">Cancel</button></div>
         <p class="mute" id="loginMsg" style="margin:0" role="status"></p>
@@ -138,13 +139,16 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <label class="f">What's there?<textarea id="desc" maxlength="1000" placeholder="For example: about 10 tires and a mattress dumped below the bridge, east bank"></textarea></label>
         <p class="mute" id="encNote" hidden style="margin:-4px 0 0">For encampments, describe the site and conditions, not people. Please don't photograph faces. The team refers these to Streets to Home.</p>
         <label class="f">Photo (optional)<input type="file" id="photo" accept="image/*"></label>
-        <p class="mute" style="margin:0">Your name is shown with your report to others who can open this map.</p>
-        <div class="row"><button class="btn go" type="submit" id="saveBtn">Add it to the map</button><button class="btn" type="button" id="cancelBtn">Cancel</button></div>
+        <label class="f">Your name (optional)<input type="text" id="yourName" maxlength="60" autocomplete="name" placeholder="Shown with your report"></label>
+        <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="mute" style="margin:0">The team reviews each report before it appears on the public map. Encampment reports stay private to the team.</p>
+        <div class="row"><button class="btn go" type="submit" id="saveBtn">Send it in</button><button class="btn" type="button" id="cancelBtn">Cancel</button></div>
       </form>
     </section>
     <section id="browse">
       <div class="tally" id="tally"></div>
-      <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option></select></div>
+      <div class="note" id="pendNote" hidden></div>
+      <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option><option value="pending" hidden>Waiting for review</option></select></div>
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>
       <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Download CSV</button><button class="btn" type="button" id="chkCsvBtn">Vacancy checks CSV</button></div>

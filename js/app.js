@@ -70,7 +70,8 @@ let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){m
 const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map),parcelsCheck=L.layerGroup().addTo(map);
 map.createPane('parcels');map.getPane('parcels').style.zIndex=350;
 const ANS={vacant:'Still vacant',built:'Built / in use',unsure:'Not sure'};
-const checks={};// parcel id -> newest check
+const checks={};// parcel id -> newest approved check
+const pendingChecks={};// parcel id -> newest pending check (editors only)
 const parcelLayers={};// parcel id -> leaflet layer
 const fmtD=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
 function effective(p){const c=checks[p.id];if(c&&c.answer==='vacant')return 'cvac';if(c&&c.answer==='built')return 'built';if(c&&c.answer==='unsure')return 'unsure';return p.vac||''}
@@ -85,16 +86,23 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
  d.querySelector('.w').textContent=(st==='check'||st===p.vac)?(p.why||''):'';
  d.querySelector('.u').textContent='Land use (2025): '+(p.lu||'unknown')+(p.ac?` · ${p.ac} acres`:'');
  d.querySelector('.c').textContent=p.cls?'Assessor (Jan 2026): '+p.cls:'';
+ const pc=canEdit&&pendingChecks[p.id];
  if(c){d.querySelector('.tc').textContent=`Team check: ${ANS[c.answer]} · ${c.checker_name||'a contributor'} · ${fmtD(c.created_at)}${c.note?' · “'+c.note+'”':''}`}
  d.querySelector('.mute').textContent='Parcel '+p.id+(p.bsf?` · building footprint about ${p.bsf.toLocaleString()} sq ft`:'');
  const ask=d.querySelector('.ask');
+ if(pc){const pd=document.createElement('div');pd.style.marginTop='6px';pd.innerHTML='<span class="pend">Waiting for review</span> <span class="pt"></span> <button type="button" class="approve">Approve</button> <button type="button" class="rej">Dismiss</button>';
+  pd.querySelector('.pt').textContent=`${ANS[pc.answer]} · ${pc.checker_name||'a neighbor'} · ${fmtD(pc.created_at)}${pc.note?' · “'+pc.note+'”':''}`;
+  pd.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',pc.id);if(error){toast('Could not approve: '+error.message);return}checks[p.id]={...pc,approved:true};delete pendingChecks[p.id];place(p.id);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
+  pd.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',pc.id);if(error){toast('Could not dismiss');return}delete pendingChecks[p.id];map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Dismissed')};
+  d.querySelector('.tc').after(pd)}
  if(canWrite){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><input type="text" maxlength="500" placeholder="Optional note, e.g. new house going up" style="margin-top:6px;width:100%;font-size:14px;padding:6px 8px;border:1px solid #ddd;border-radius:6px">';
   ask.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.disabled=true;
-   const row={parcel_id:p.id,answer:b.dataset.a,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||null};
-   const {data,error}=await sb.from('parcel_checks').insert(row).select().single();
+   let nm='';try{nm=localStorage.getItem('pr_name')||''}catch(e){}
+   const row={id:crypto.randomUUID(),parcel_id:p.id,answer:b.dataset.a,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||nm||null};
+   const {error}=await sb.from('parcel_checks').insert(row);
    if(error){toast('Could not save: '+error.message);b.disabled=false;return}
-   checks[p.id]=data;place(p.id);const pop=map._popup;if(pop){pop.setContent(parcelPopup(p))}toast(`Saved: ${ANS[data.answer]}. The parcel now shows as ${data.answer==='vacant'?'dark orange':data.answer==='built'?'grey':'purple dashed'}.`)})}
- else if(!session)ask.innerHTML='<div class="mute" style="color:#6b7680;margin-top:6px">Sign in to confirm whether it\'s still vacant.</div>';
+   if(!canEdit){ask.innerHTML='<div style="margin-top:8px;font-weight:600;color:#1f8a55">Thanks! The team will review your answer.</div>';toast('Thanks! The team will review it.');return}
+   const data={...row,approved:true,created_at:new Date().toISOString()};checks[p.id]=data;place(p.id);const pop=map._popup;if(pop){pop.setContent(parcelPopup(p))}toast(`Saved: ${ANS[data.answer]}. The parcel now shows as ${data.answer==='vacant'?'dark orange':data.answer==='built'?'grey':'purple dashed'}.`)})}
  return d}
 fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
  L.geoJSON(fc,{pane:'parcels',style:f=>PSTYLE[f.properties.vac||''],onEachFeature:(ft,l)=>{parcelLayers[ft.properties.id]=l;
@@ -103,8 +111,9 @@ fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
  const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
  map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
 }).catch(e=>console.error(e));
-async function loadChecks(){const {data,error}=await sb.from('parcel_checks').select('*').order('created_at',{ascending:true}).limit(10000);if(error)return;
- for(const k in checks)delete checks[k];for(const c of data)checks[c.parcel_id]=c;for(const id in parcelLayers)place(id)}
+async function loadChecks(){const {data,error}=await sb.from('parcel_checks').select('id,parcel_id,answer,note,checker_name,approved,created_at').order('created_at',{ascending:true}).limit(10000);if(error)return;
+ for(const k in checks)delete checks[k];for(const k in pendingChecks)delete pendingChecks[k];
+ for(const c of data){if(c.approved===false)pendingChecks[c.parcel_id]=c;else{checks[c.parcel_id]=c;delete pendingChecks[c.parcel_id]}}for(const id in parcelLayers)place(id);render()}
 const parcelToggle={all:true};
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
@@ -114,7 +123,7 @@ map.setMaxBounds(tb.pad(0.6));
 
 // state
 const sb=(window.supabase&&CFG.supabaseUrl)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
-let session=null,me=null,canWrite=false,canEdit=false,myId=null,channel=null;
+let session=null,me=null,canWrite=true,canEdit=false,myId=null,channel=null;
 let reports=[],adding=false,draft=null,draftMarker=null,pickCat=null,pickSev=null;
 const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
@@ -141,17 +150,18 @@ $('sevPick').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!
 const pinIcon=(cat,st)=>L.divIcon({className:'pinwrap'+(st==='fixed'?' fixed':'')+(st==='draft'?' draft':''),html:icon(cat,28),iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-12]});
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
 
-function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!statusF||(r.status||'new')===statusF))}
+function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!statusF||(statusF==='pending'?r.approved===false:(r.status||'new')===statusF&&r.approved!==false)))}
 function render(){
  markers.clearLayers();
  const vis=visible();
- for(const r of vis){const m=L.marker([r.lat,r.lng],{icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:280});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
+ for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:280});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
  $('tally').innerHTML=t.slice(0,4).map(([c,n])=>`<div>${icon(c.id,20)}<b>${n}</b>${c.name}</div>`).join('');
  t.forEach(([c,n])=>{const el=document.querySelector('[data-n="'+c.id+'"]');if(el)el.textContent=n||''});
+ const pend=reports.filter(r=>r.approved===false).length+Object.values(pendingChecks).length;$('pendNote').hidden=!(canEdit&&pend);$('pendNote').textContent=`${pend} new submission${pend===1?'':'s'} waiting for your review. Choose “Waiting for review” below to see pins; pending vacancy checks show in parcel pop-ups.`;
  $('listH').textContent=vis.length===reports.length?`Reports (${reports.length})`:`Reports (${vis.length} of ${reports.length})`;
  const list=vis.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${!session?'Sign in to see reports.':reports.length?'No reports match these filters.':'No issues yet. Tap “Map your issue!” to add the first one.'}</li>`;
+ $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openReport(b.dataset.id)});
 function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
@@ -159,14 +169,16 @@ function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setV
 function popup(r){
  const el=document.createElement('div');el.className='pop';
  const mine=r.reporter===myId;
- el.innerHTML=`<b>${esc(catOf(r.category).name)}</b>${r.severity?` · severity ${esc(r.severity)}`:''}<div class="meta">${esc(stName(r.status))} · ${esc(fmtDate(r.created_at))} · ${esc(r.reporter_name||'A contributor')}</div><div class="desc" style="margin-top:6px;white-space:pre-wrap"></div>`;
+ el.innerHTML=`<b>${esc(catOf(r.category).name)}</b>${r.severity?` · severity ${esc(r.severity)}`:''}<div class="meta">${esc(stName(r.status))} · ${esc(fmtDate(r.created_at))} · ${esc(r.reporter_name||'A neighbor')}</div><div class="desc" style="margin-top:6px;white-space:pre-wrap"></div>`;
  el.querySelector('.desc').textContent=r.description||'';
  if(r.photo_path){const img=document.createElement('img');img.alt='Photo of the reported problem';el.appendChild(img);
   sb.storage.from('report-photos').createSignedUrl(r.photo_path,3600).then(({data})=>{if(data&&data.signedUrl)img.src=data.signedUrl})}
  const tools=document.createElement('div');tools.className='tools';
+ if(canEdit&&r.approved===false){const pb=document.createElement('div');pb.innerHTML='<span class="pend">Waiting for review</span>';el.insertBefore(pb,el.children[1]);
+  const ap=document.createElement('button');ap.type='button';ap.textContent='Approve';ap.className='approve';ap.onclick=async()=>{const {error}=await sb.from('reports').update({approved:true}).eq('id',r.id);if(error){toast('Could not approve: '+error.message);return}r.approved=true;map.closePopup();render();toast('Approved. It’s now public.')};tools.appendChild(ap)}
  if(canEdit){const s=document.createElement('select');s.setAttribute('aria-label','Status');s.innerHTML=STATUSES.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');s.value=r.status||'new';
   s.onchange=async()=>{const {error}=await sb.from('reports').update({status:s.value}).eq('id',r.id);toast(error?'Could not update status':'Status updated');if(!error){r.status=s.value;render()}};tools.appendChild(s)}
- if(canEdit||mine){const d=document.createElement('button');d.type='button';d.textContent='Delete';d.onclick=()=>confirmDel(r);tools.appendChild(d)}
+ if(canEdit){const d=document.createElement('button');d.type='button';d.textContent='Delete';d.onclick=()=>confirmDel(r);tools.appendChild(d)}
  const c=document.createElement('button');c.type='button';c.textContent='Copy link';c.onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#r-'+r.id);toast('Link copied')}catch(e){toast('Copy not allowed here')}};tools.appendChild(c);
  el.appendChild(tools);
  return el;
@@ -178,7 +190,7 @@ function confirmDel(r){const d=$('confirmDlg');$('confirmTxt').textContent=`Dele
 
 // adding flow
 function panel(which){for(const id of ['formBox','browse','loginBox','nameBox'])$(id).hidden=id!==which}
-function startAdd(){adding=true;draft=null;pickCat=null;pickSev=null;$('form').reset();[...$('catPick').children,...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed','false'));$('encNote').hidden=true;
+function startAdd(){adding=true;draft=null;pickCat=null;pickSev=null;$('form').reset();[...$('catPick').children,...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed','false'));$('encNote').hidden=true;try{$('yourName').value=localStorage.getItem('pr_name')||''}catch(e){}
  panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where you spotted it. You can drag the pin to adjust.';$('addBtn').disabled=true;map.closePopup();if(innerWidth<=760)$('map').scrollIntoView({behavior:'smooth'})}
 function endAdd(){adding=false;draft=null;if(draftMarker){map.removeLayer(draftMarker);draftMarker=null}panel('browse');document.body.classList.remove('adding');$('addBtn').disabled=false}
 function nearestTrailM(ll){let best=1e9;for(const line of trailLines)for(const p of line){const d=map.distance(ll,p);if(d<best)best=d}return best}
@@ -199,13 +211,15 @@ $('form').addEventListener('submit',async e=>{e.preventDefault();
  if(!pickCat){toast('Choose a problem type');return}
  const btn=$('saveBtn');btn.disabled=true;btn.textContent='Saving…';
  try{let photo_path=null;const f=$('photo').files[0];
-  if(f){btn.textContent='Uploading photo…';const path=`${myId}/${crypto.randomUUID()}.jpg`;const {error}=await sb.storage.from('report-photos').upload(path,await shrink(f),{contentType:'image/jpeg'});if(error)throw error;photo_path=path}
-  const row={lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),category:pickCat,severity:pickSev,description:$('desc').value.trim().slice(0,1000)||null,photo_path,reporter_name:(me&&me.display_name)||null};
-  const {data,error}=await sb.from('reports').insert(row).select().single();if(error)throw error;
-  if(!reports.some(r=>r.id===data.id))reports.push(data);render();
-  endAdd();toast('Thanks! Your issue is on the map.');
+  if($('website').value){endAdd();toast('Thanks!');return}
+  if(f){btn.textContent='Uploading photo…';const path=`public/${crypto.randomUUID()}.jpg`;const {error}=await sb.storage.from('report-photos').upload(path,await shrink(f),{contentType:'image/jpeg'});if(error)throw error;photo_path=path}
+  const nm=$('yourName').value.trim().slice(0,60);try{localStorage.setItem('pr_name',nm)}catch(e){}
+  const row={id:crypto.randomUUID(),lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),category:pickCat,severity:pickSev,description:$('desc').value.trim().slice(0,1000)||null,photo_path,reporter_name:nm||(me&&me.display_name)||null};
+  const {error}=await sb.from('reports').insert(row);if(error)throw error;
+  if(canEdit){reports.push({...row,status:'new',approved:true,created_at:new Date().toISOString()});render();endAdd();toast('Thanks! Your issue is on the map.')}
+  else{endAdd();toast('Thanks! The team will review it, then it appears on the map.')}
  }catch(err){console.error(err);toast('Could not save: '+(err.message||'try again'))}
- finally{btn.disabled=false;btn.textContent='Add it to the map'}
+ finally{btn.disabled=false;btn.textContent='Send it in'}
 });
 
 $('csvBtn').textContent='Download CSV';
@@ -226,32 +240,28 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const emai
  const b=$('sendLink');b.disabled=true;
  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
  b.disabled=false;
- $('loginMsg').textContent=error?(/signups? not allowed/i.test(error.message)?'That email isn’t on the invite list yet. Ask the People for Pleasant Run team for an invite. (Supabase: '+error.message+')':'Could not send the link: '+error.message):'Check your email for a sign-in link. You can close this tab.'});
+ $('loginMsg').textContent=error?(/signups? not allowed/i.test(error.message)?'Team sign-in is only for map editors. You don’t need an account to map an issue.':'Could not send the link: '+error.message):'Check your email for a sign-in link. You can close this tab.'});
 $('nameForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('dispName').value.trim();if(!n){$('dispName').focus();return}
  const {error}=await sb.from('members').update({display_name:n}).eq('user_id',myId);if(error){toast('Could not save your name');return}me.display_name=n;showWho();panel('browse')});
-function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Sign in'}
+function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Team sign-in'}
 
 async function loadReports(){
- const {data,error}=await sb.from('reports').select('*').order('created_at',{ascending:false}).limit(5000);
+ const {data,error}=await sb.from('reports').select('id,lat,lng,category,severity,description,photo_path,status,reporter,reporter_name,approved,created_at,updated_at').order('created_at',{ascending:false}).limit(5000);
  if(error){setStatus('Reports couldn’t be loaded: '+error.message,true);return}
  reports=data;render();
  const h=location.hash.match(/^#r-([\w-]+)$/);if(h&&!openReport._done){openReport._done=true;openReport(h[1])}
 }
 function subscribe(){if(channel)return;const onChg=p=>{
- if(p.table==='parcel_checks'){if(p.eventType==='INSERT'){checks[p.new.parcel_id]=p.new;place(p.new.parcel_id)}else loadChecks();return}
+ if(p.table==='parcel_checks'){loadChecks();return}
  if(p.eventType==='DELETE')reports=reports.filter(r=>r.id!==p.old.id);else{const i=reports.findIndex(r=>r.id===p.new.id);if(i>=0)reports[i]=p.new;else reports.push(p.new)}render()};channel=sb.channel('reports-live').on('postgres_changes',{event:'*',schema:'public',table:'reports'},onChg).on('postgres_changes',{event:'*',schema:'public',table:'parcel_checks'},onChg).subscribe()}
 
-async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canWrite=false;canEdit=false;
- if(!s){if(channel){sb.removeChannel(channel);channel=null}reports=[];for(const k in checks)delete checks[k];for(const id in parcelLayers)place(id);showWho();$('addBtn').hidden=true;$('teamTools').hidden=true;setStatus('Sign in with your invited email to see and add reports.');render();return}
- let {data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();
- if(!error&&!data){const j=await sb.rpc('ensure_member');if(!j.error)({data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle())}
- if(error){showWho();$('addBtn').hidden=true;setStatus(/does not exist|schema cache|Could not find/i.test(error.message)?'Signed in as '+s.user.email+', but the database isn’t set up yet. Run supabase/schema.sql in the Supabase SQL Editor.':'Signed in as '+s.user.email+', but your membership couldn’t be checked: '+error.message,true);render();return}
- me=data;canWrite=!!me;canEdit=!!(me&&me.role==='editor');showWho();
- $('addBtn').hidden=!canWrite;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;
- if(!me){setStatus('Signed in as '+s.user.email+', but this account isn’t a contributor yet. Ask the team to add you.',true);render();return}
- setStatus(null);
- if(!me.display_name){panel('nameBox');$('dispName').value=(s.user.email||'').split('@')[0]}
- await loadReports();subscribe();loadChecks();
+async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canEdit=false;canWrite=true;
+ if(s){const {data}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();me=data;canEdit=!!(me&&me.role==='editor')}
+ showWho();$('addBtn').hidden=false;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;
+ $('statusF').querySelector('option[value=pending]').hidden=!canEdit;
+ setStatus(s&&!canEdit?'Signed in as '+s.user.email+'. Only editors get review tools; anyone can map issues without signing in.':null);
+ if(canEdit)subscribe();else if(channel){sb.removeChannel(channel);channel=null}
+ await loadReports();loadChecks();
 }
 if(!sb){setStatus('The map is not connected to its database yet (see js/config.js).',true);render();return}
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(()=>onSession(s),0)});

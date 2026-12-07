@@ -1,23 +1,22 @@
 # Pleasant Run Community Mapping
 
-An open-source, invite-only community map for inventorying problem spots along the
+An open-source community map for inventorying problem spots along the
 Pleasant Run greenway in Indianapolis: illegal dumping, encampments, unsafe pavement,
 maintenance needs, and community assets. Built by and for People for Pleasant Run.
 
 - **Map:** [Leaflet](https://leafletjs.com) with OpenStreetMap tiles, plus the Pleasant Run Trail and creek
   drawn from OpenStreetMap data (`data/greenway.json`, © OpenStreetMap contributors, ODbL).
-- **Reports and sign-in:** [Supabase](https://supabase.com) (free tier). Only invited people can sign in,
-  and only signed-in members can see or add pins.
+- **Reports:** [Supabase](https://supabase.com) (free tier). Anyone can view the map and submit an issue or a
+  vacancy check without an account. New submissions wait for an editor to approve them, encampment pins are never
+  shown publicly, and each device is limited to 10 reports an hour. Only editors sign in.
 - **Hosting:** GitHub Pages. No build step: it is plain HTML, CSS and JavaScript.
 
 ## How it works
 
 | Who | Can do |
 | --- | --- |
-| Anyone with the link | See the trail map and a sign-in button |
-| Contributor (anyone you invite) | See all pins, add pins with a photo, edit or delete their own |
-| Contributor, continued | On any parcel pop-up, answer “Is it still vacant?” (Yes / Built / Not sure) with an optional note |
-| Editor (team leads) | Everything above, plus set status (New, Verified, Referred, Workday planned, Fixed), delete any pin, download all reports and vacancy checks as CSV |
+| Anyone | See approved pins (except encampments), parcels and vacancy; map an issue with a photo; answer "Is it still vacant?" |
+| Editor (signs in) | See everything including pending submissions and encampments; approve, set status, delete; download CSVs |
 
 ## One-time setup
 
