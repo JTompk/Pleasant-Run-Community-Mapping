@@ -73,13 +73,13 @@ const ANS={vacant:'Still vacant',built:'Built / in use',unsure:'Not sure'};
 const checks={};// parcel id -> newest check
 const parcelLayers={};// parcel id -> leaflet layer
 const fmtD=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
-function effective(p){const c=checks[p.id];if(c&&c.answer==='vacant')return 'cvac';if(c&&c.answer==='built')return 'built';return p.vac||''}
-const PSTYLE={cvac:{color:'#a85a10',weight:2,dashArray:null,fillColor:'#f2a33a',fillOpacity:.7},vacant:{color:'#d9822b',weight:1,dashArray:null,fillColor:'#f2a33a',fillOpacity:.5},check:{color:'#d9822b',weight:1.6,dashArray:'4 3',fillColor:'#f2a33a',fillOpacity:.12},built:{color:'#8a949e',weight:1,dashArray:null,fillColor:'#c5ccd3',fillOpacity:.35},'':{color:'#8a949e',weight:.6,opacity:.8,dashArray:null,fill:true,fillColor:'#000',fillOpacity:0}};
+function effective(p){const c=checks[p.id];if(c&&c.answer==='vacant')return 'cvac';if(c&&c.answer==='built')return 'built';if(c&&c.answer==='unsure')return 'unsure';return p.vac||''}
+const PSTYLE={cvac:{color:'#7a3e00',weight:3,opacity:1,dashArray:null,fillColor:'#e8891c',fillOpacity:.8},vacant:{color:'#d9822b',weight:1,dashArray:null,fillColor:'#f2a33a',fillOpacity:.5},check:{color:'#d9822b',weight:1.6,dashArray:'4 3',fillColor:'#f2a33a',fillOpacity:.12},built:{color:'#4a545e',weight:2.5,opacity:1,dashArray:null,fillColor:'#7b8794',fillOpacity:.55},unsure:{color:'#6d4bb3',weight:2.5,opacity:1,dashArray:'5 4',fillColor:'#b9a6e6',fillOpacity:.35},'':{color:'#8a949e',weight:.6,opacity:.8,dashArray:null,fill:true,fillColor:'#000',fillOpacity:0}};
 function place(id){const l=parcelLayers[id];if(!l)return;const st=effective(l.feature.properties);l.setStyle(PSTYLE[st]);
- const grp=st==='cvac'||st==='vacant'?parcelsVacant:st==='check'?parcelsCheck:parcelsAll;
+ const grp=st==='cvac'||st==='vacant'?parcelsVacant:(st==='check'||st==='built'||st==='unsure')?parcelsCheck:parcelsAll;
  for(const g of [parcelsVacant,parcelsCheck,parcelsAll])if(g!==grp&&g.hasLayer(l))g.removeLayer(l);if(!grp.hasLayer(l))grp.addLayer(l)}
 function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';const st=effective(p),c=checks[p.id];
- const badge=st==='cvac'?'<span class="vac">Confirmed vacant</span>':st==='vacant'?'<span class="vac">Likely vacant</span>':st==='check'?'<span class="vac chk">Needs a look</span>':st==='built'?'<span class="vac blt">Team says built / in use</span>':'';
+ const badge=st==='cvac'?'<span class="vac">Confirmed vacant</span>':st==='vacant'?'<span class="vac">Likely vacant</span>':st==='check'?'<span class="vac chk">Needs a look</span>':st==='built'?'<span class="vac blt">Team says built / in use</span>':st==='unsure'?'<span class="vac uns">Team not sure yet</span>':'';
  d.innerHTML=`<b></b>${badge?'<div>'+badge+'</div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="tc" style="margin-top:6px"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div><div class="ask"></div>`;
  d.querySelector('b').textContent=p.addr||'Parcel';
  d.querySelector('.w').textContent=(st==='check'||st===p.vac)?(p.why||''):'';
@@ -93,7 +93,7 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
    const row={parcel_id:p.id,answer:b.dataset.a,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||null};
    const {data,error}=await sb.from('parcel_checks').insert(row).select().single();
    if(error){toast('Could not save: '+error.message);b.disabled=false;return}
-   checks[p.id]=data;place(p.id);map.closePopup();toast('Thanks! Check saved.')})}
+   checks[p.id]=data;place(p.id);const pop=map._popup;if(pop){pop.setContent(parcelPopup(p))}toast(`Saved: ${ANS[data.answer]}. The parcel now shows as ${data.answer==='vacant'?'dark orange':data.answer==='built'?'grey':'purple dashed'}.`)})}
  else if(!session)ask.innerHTML='<div class="mute" style="color:#6b7680;margin-top:6px">Sign in to confirm whether it\'s still vacant.</div>';
  return d}
 fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
@@ -120,7 +120,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
