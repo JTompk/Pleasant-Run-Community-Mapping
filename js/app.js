@@ -175,7 +175,7 @@ layerCtl.addOverlay(heatC,'Heatmap: parcel comments');layerCtl.addOverlay(heatR,
 function showComments(){const want=parcelToggle.comments&&map.getZoom()>=14;if(want&&!map.hasLayer(commentLayer))commentLayer.addTo(map);if(!want&&map.hasLayer(commentLayer))map.removeLayer(commentLayer)}
 map.on('zoomend',showComments);window._updateHeat=updateHeat;
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
-const tb=L.latLngBounds(trailLines.flat());
+const tb=L.latLngBounds(trailLines.flat()).extend([39.7270,-86.1761]);// includes the creek west of Garfield Park to the White River
 map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{paddingTopLeft:[16,70],paddingBottomRight:[16,150]});
 map.setMaxBounds(tb.pad(0.6));
 

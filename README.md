@@ -42,7 +42,7 @@ Supabase's built-in email sender is limited to a few emails an hour. That's fine
 invite list, connect a free SMTP provider under **Authentication > Emails > SMTP Settings**.
 
 ## Parcels and vacancy
-`data/parcels.json` holds parcels within 500 ft of the trail. *Likely vacant* means the Marion County assessor (Jan 2026) classes the parcel as vacant land (classes 300, 400, 409, 500) and no building footprint over 400 sq ft (Dec 2025) sits on it. *Needs a look* means the 2025 land use map, the assessor and the footprints disagree. Team checks saved on the map override both.
+`data/parcels.json` holds parcels within 500 ft of the trail, plus parcels within 500 ft of Pleasant Run creek from Garfield Park west to the White River (no trail there yet). *Likely vacant* means the Marion County assessor (Jan 2026) classes the parcel as vacant land (classes 300, 400, 409, 500) and no building footprint over 400 sq ft (Dec 2025) sits on it. *Needs a look* means the 2025 land use map, the assessor and the footprints disagree. Team checks saved on the map override both.
 
 ## Changing things
 - Supabase address and public key: `js/config.js` (the publishable key is meant to be public; access is
