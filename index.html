@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pleasant Run Problem Map</title>
+<title>Pleasant Run Community Mapping</title>
 <meta name="description" content="Community map for inventorying problem spots along the Pleasant Run greenway in Indianapolis.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -142,7 +142,8 @@ header .mark{display:grid;grid-template-columns:repeat(2,13px);grid-template-row
 header .mark i:nth-child(1){background:var(--yellow)}header .mark i:nth-child(2){background:var(--pred)}header .mark i:nth-child(3){background:var(--ink)}header .mark i:nth-child(4){background:var(--pblue)}
 header .ttl{display:flex;flex-direction:column}
 header h1 small{order:-1;margin:0 0 2px;font:600 11px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-header h1 em{font:italic 700 24px/1.1 var(--serif);letter-spacing:.01em;background:linear-gradient(transparent 55%,var(--yellow) 55%,var(--yellow) 92%,transparent 92%);padding:0 4px;margin-left:-4px;align-self:flex-start}
+header h1 em{font:italic 700 24px/1.1 var(--serif);letter-spacing:.01em;align-self:flex-start}
+header h1 em span{background:linear-gradient(transparent 55%,var(--yellow) 55%,var(--yellow) 92%,transparent 92%);padding:0 4px;margin-left:-4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 h2{font:italic 700 18px/1.2 var(--serif);letter-spacing:.01em}
 .btn{border-radius:22px 0!important;border:2px solid var(--ink);background:#fff;font-weight:700;letter-spacing:.02em}
 .btn.pri,.btn.go{background:var(--yellow);color:var(--ink);border:3px solid var(--ink);box-shadow:none;font-weight:700}
@@ -175,7 +176,7 @@ dialog{border:2px solid var(--ink);border-radius:18px 0}
 .sheethandle::before{background:var(--ink)!important;opacity:.35}
 a{color:var(--pblue)}
 .credit{font-size:12px;color:var(--mute);margin-top:6px}
-@media(max-width:760px){header{padding:8px 12px;border-bottom-width:2px;flex-wrap:nowrap}header h1{flex:1 1 auto;gap:8px}header h1 em{font-size:16px;white-space:nowrap}header #signBtn{flex:none;border-radius:16px 0!important}header h1 small{display:block;font-size:9px}header .mark{grid-template-columns:repeat(2,9px);grid-template-rows:repeat(2,9px)}
+@media(max-width:760px){header{padding:8px 12px;border-bottom-width:2px;flex-wrap:nowrap}header h1{flex:1 1 auto;gap:8px}header h1 em{font-size:16px;line-height:1.15}header .ttl{min-width:0}.leaflet-control-attribution{font-size:9px;line-height:1.3}header #signBtn{flex:none;border-radius:16px 0!important}header h1 small{display:block;font-size:9px}header .mark{grid-template-columns:repeat(2,9px);grid-template-rows:repeat(2,9px)}
  #addBtn{border-radius:26px 0!important;box-shadow:0 6px 16px rgba(35,31,32,.3)}
  aside{border-top:2px solid var(--ink);border-radius:22px 0 0 0}}
 .votes{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -196,7 +197,7 @@ ul.list .votes.compact button[aria-pressed=true]{background:var(--yellow)}
 </head>
 <body>
 <header>
-  <h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ttl"><small>People for Pleasant Run</small><em>Pleasant Run problem map</em></span></h1>
+  <h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ttl"><small>People for Pleasant Run</small><em><span>Pleasant Run Community Mapping</span></em></span></h1>
   <span id="who" class="who"></span>
   <button class="btn ghost" id="signBtn" type="button">Team sign-in</button>
   <button class="btn pri" id="addBtn" type="button" hidden>Map your issue!</button>
