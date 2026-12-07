@@ -118,7 +118,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <h2>Sign in</h2>
         <p class="mute" style="margin:0">For People for Pleasant Run editors only. Anyone can map an issue without signing in.</p>
         <label class="f">Email<input type="email" id="email" autocomplete="email" required></label>
-        <div class="row"><button class="btn go" type="submit" id="sendLink">Email me a link</button><button class="btn" type="button" id="loginCancel">Cancel</button></div>
+        <label class="f">Password<input type="password" id="pw" autocomplete="current-password" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff"></label>
+        <div class="row"><button class="btn go" type="submit" id="sendLink">Sign in</button><button class="btn" type="button" id="loginCancel">Cancel</button></div>
         <p class="mute" id="loginMsg" style="margin:0" role="status"></p>
       </form>
     </section>

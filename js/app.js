@@ -236,11 +236,14 @@ $('chkCsvBtn').addEventListener('click',()=>{const q=v=>{v=String(v??'');return 
 // sign in
 $('signBtn').addEventListener('click',async()=>{if(session){await sb.auth.signOut();return}panel('loginBox');$('loginMsg').textContent='';$('email').focus()});
 $('loginCancel').addEventListener('click',()=>panel('browse'));
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('email').value.trim();if(!email){$('email').focus();return}
- const b=$('sendLink');b.disabled=true;
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('email').value.trim(),pw=$('pw').value;if(!email){$('email').focus();return}
+ const b=$('sendLink');b.disabled=true;$('loginMsg').textContent='';
+ if(pw){const {error}=await sb.auth.signInWithPassword({email,password:pw});b.disabled=false;
+  if(error){$('loginMsg').textContent=/invalid/i.test(error.message)?'That email and password don’t match an editor account.':'Could not sign in: '+error.message;return}
+  $('pw').value='';panel('browse');toast('Signed in');return}
  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
  b.disabled=false;
- $('loginMsg').textContent=error?(/signups? not allowed/i.test(error.message)?'Team sign-in is only for map editors. You don’t need an account to map an issue.':'Could not send the link: '+error.message):'Check your email for a sign-in link. You can close this tab.'});
+ $('loginMsg').textContent=error?(/signups? not allowed/i.test(error.message)?'Team sign-in is only for map editors. You don’t need an account to map an issue.':'Could not send the link: '+error.message):'Check your email for a sign-in link.'});
 $('nameForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('dispName').value.trim();if(!n){$('dispName').focus();return}
  const {error}=await sb.from('members').update({display_name:n}).eq('user_id',myId);if(error){toast('Could not save your name');return}me.display_name=n;showWho();panel('browse')});
 function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Team sign-in'}
