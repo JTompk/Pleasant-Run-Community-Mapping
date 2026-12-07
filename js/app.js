@@ -201,7 +201,7 @@ const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.D
   if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
   const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
  const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open);if(open){d.querySelector('.legbody').style.maxHeight='0px';requestAnimationFrame(fit);document.querySelector('.leaflet-control-layers')?.classList.remove('leaflet-control-layers-expanded')}});
- if(innerWidth<=760){d.classList.add('closed');t.setAttribute('aria-expanded','false')}
+ if(innerWidth<=760||matchMedia('(pointer:coarse)').matches){d.classList.add('closed');t.setAttribute('aria-expanded','false')}
  const fit=()=>{const b=d.querySelector('.legbody');if(d.classList.contains('closed'))return;const mr=map.getContainer().getBoundingClientRect(),btn=$('addBtn'),br=btn&&getComputedStyle(btn).display!=='none'?btn.getBoundingClientRect():null;let limit=mr.bottom-40;if(innerWidth<=760&&br&&br.top>mr.top)limit=Math.min(limit,br.top-14);b.style.maxHeight=Math.max(120,limit-b.getBoundingClientRect().top)+'px'};map.on('resize',fit);addEventListener('resize',fit);new MutationObserver(()=>requestAnimationFrame(fit)).observe(document.body,{attributes:true,attributeFilter:['class']});setTimeout(fit);setTimeout(fit,600);
  return d}});
 new Legend().addTo(map);
