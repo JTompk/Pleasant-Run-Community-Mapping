@@ -263,3 +263,53 @@ grant select, insert, update, delete on public.reports, public.parcel_checks to 
 grant execute on function public.is_editor(), public.is_member() to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- =====================================================================
+-- 7. THUMBS UP / DOWN on approved reports (Dec 2026). No account needed.
+--    One vote per device per report (can be changed or taken back), 60 votes/hour per IP.
+--    The table is private; the map reads totals and votes through the two functions below.
+-- =====================================================================
+create table if not exists public.report_votes (
+  report_id uuid not null references public.reports(id) on delete cascade,
+  voter text not null check (length(voter) between 8 and 64),
+  vote smallint not null check (vote in (-1, 1)),
+  ip_hash text,
+  created_at timestamptz not null default now(),
+  primary key (report_id, voter)
+);
+alter table public.report_votes enable row level security;
+revoke all on public.report_votes from anon, authenticated;
+
+create or replace function public.vote_report(p_report uuid, p_voter text, p_vote int)
+returns table (up bigint, down bigint)
+language plpgsql security definer set search_path = public as $$
+declare h text := public.client_ip_hash();
+begin
+  if not exists (select 1 from reports where id = p_report and approved) then
+    raise exception 'That report is not open for votes';
+  end if;
+  if (select count(*) from report_votes where ip_hash = h and created_at > now() - interval '1 hour') >= 60 then
+    raise exception 'Too many votes from this connection. Please try again later.';
+  end if;
+  if p_vote = 0 then
+    delete from report_votes where report_id = p_report and voter = p_voter;
+  else
+    insert into report_votes (report_id, voter, vote, ip_hash) values (p_report, p_voter, sign(p_vote), h)
+    on conflict (report_id, voter) do update set vote = excluded.vote, ip_hash = excluded.ip_hash, created_at = now();
+  end if;
+  return query select count(*) filter (where v.vote = 1), count(*) filter (where v.vote = -1)
+    from report_votes v where v.report_id = p_report;
+end $$;
+
+create or replace function public.report_vote_totals(p_voter text default null)
+returns table (report_id uuid, up bigint, down bigint, mine smallint)
+language sql stable security definer set search_path = public as $$
+  select v.report_id, count(*) filter (where v.vote = 1), count(*) filter (where v.vote = -1),
+         max(case when v.voter = p_voter then v.vote end)::smallint
+  from report_votes v join reports r on r.id = v.report_id
+  where r.approved or public.is_editor()
+  group by v.report_id
+$$;
+grant execute on function public.vote_report(uuid, text, int), public.report_vote_totals(text) to anon, authenticated;
+
+notify pgrst, 'reload schema';

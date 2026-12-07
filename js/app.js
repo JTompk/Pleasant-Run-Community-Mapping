@@ -109,10 +109,13 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
   pd.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',pc.id);if(error){toast('Could not approve: '+error.message);return}checks[p.id]={...pc,approved:true};delete pendingChecks[p.id];place(p.id);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
   pd.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',pc.id);if(error){toast('Could not dismiss');return}delete pendingChecks[p.id];map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Dismissed')};
   d.querySelector('.tc').after(pd)}
- if(canWrite){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><input type="text" maxlength="500" placeholder="Optional note, e.g. new house going up" style="margin-top:6px;width:100%;font-size:14px;padding:6px 8px;border:1px solid #ddd;border-radius:6px">';
-  ask.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.disabled=true;
+ if(canWrite){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Note (optional)<input type="text" maxlength="500" placeholder="e.g. used as a community garden" enterkeyhint="send" style="display:block;margin-top:3px;width:100%;font-size:14px;padding:6px 8px"></label><button type="button" class="send approve" disabled style="margin-top:8px;width:100%">Pick an answer above</button>';
+  let pick=null;const send=ask.querySelector('.send'),note=ask.querySelector('input');
+  ask.querySelectorAll('button[data-a]').forEach(x=>x.addEventListener('click',()=>{pick=x.dataset.a;ask.querySelectorAll('button[data-a]').forEach(y=>y.setAttribute('aria-pressed',y===x));send.disabled=false;send.textContent='Send answer'}));
+  note.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(pick)send.click();else toast('Pick Yes, Built or Not sure first')}});
+  send.addEventListener('click',async()=>{if(!pick)return;const b=send;b.disabled=true;
    let nm='';try{nm=localStorage.getItem('pr_name')||''}catch(e){}
-   const row={id:crypto.randomUUID(),parcel_id:p.id,answer:b.dataset.a,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||nm||null};
+   const row={id:crypto.randomUUID(),parcel_id:p.id,answer:pick,note:ask.querySelector('input').value.trim()||null,checker_name:(me&&me.display_name)||nm||null};
    const {error}=await sb.from('parcel_checks').insert(row);
    if(error){toast('Could not save: '+error.message);b.disabled=false;return}
    if(!canEdit){ask.innerHTML='<div style="margin-top:8px;font-weight:600;color:#1f8a55">Thanks! The team will review your answer.</div>';toast('Thanks! The team will review it.');return}
@@ -175,7 +178,7 @@ function render(){
  const pend=reports.filter(r=>r.approved===false).length+Object.values(pendingChecks).length;$('pendNote').hidden=!(canEdit&&pend);$('pendNote').textContent=`${pend} new submission${pend===1?'':'s'} waiting for your review. Choose “Waiting for review” below to see pins; pending vacancy checks show in parcel pop-ups.`;
  $('listH').textContent=vis.length===reports.length?`Reports (${reports.length})`:`Reports (${vis.length} of ${reports.length})`;
  const list=vis.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
+ $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span>${(votes[r.id]&&(votes[r.id].up||votes[r.id].down))?`<span class="vc">👍 ${votes[r.id].up} · 👎 ${votes[r.id].down}</span>`:''}</button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openReport(b.dataset.id)});
 function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(mob())sheet(false)}
@@ -187,6 +190,7 @@ function popup(r){
  el.querySelector('.desc').textContent=r.description||'';
  if(r.photo_path){const img=document.createElement('img');img.alt='Photo of the reported problem';el.appendChild(img);
   sb.storage.from('report-photos').createSignedUrl(r.photo_path,3600).then(({data})=>{if(data&&data.signedUrl)img.src=data.signedUrl})}
+ if(r.approved!==false)el.appendChild(voteBar(r));
  const tools=document.createElement('div');tools.className='tools';
  if(canEdit&&r.approved===false){const pb=document.createElement('div');pb.innerHTML='<span class="pend">Waiting for review</span>';el.insertBefore(pb,el.children[1]);
   const ap=document.createElement('button');ap.type='button';ap.textContent='Approve';ap.className='approve';ap.onclick=async()=>{const {error}=await sb.from('reports').update({approved:true}).eq('id',r.id);if(error){toast('Could not approve: '+error.message);return}r.approved=true;map.closePopup();render();toast('Approved. It’s now public.')};tools.appendChild(ap)}
@@ -268,10 +272,21 @@ $('nameForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('
  const {error}=await sb.from('members').update({display_name:n}).eq('user_id',myId);if(error){toast('Could not save your name');return}me.display_name=n;showWho();panel('browse')});
 function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Team sign-in'}
 
+// thumbs up / down: one per device per report
+let votes={};const voterId=(()=>{try{let v=localStorage.getItem('pr_voter');if(!v){v=crypto.randomUUID();localStorage.setItem('pr_voter',v)}return v}catch(e){return crypto.randomUUID()}})();
+async function loadVotes(){const {data,error}=await sb.rpc('report_vote_totals',{p_voter:voterId});if(error)return;votes={};for(const v of data)votes[v.report_id]=v;render()}
+function voteBar(r){const w=document.createElement('div');w.className='votes';
+ const draw=()=>{const v=votes[r.id]||{up:0,down:0,mine:null};w.innerHTML=`<span class="vq">Seen it too?</span><button type="button" data-v="1" aria-pressed="${v.mine===1}" aria-label="Thumbs up: I see this too">👍 <b>${v.up}</b></button><button type="button" data-v="-1" aria-pressed="${v.mine===-1}" aria-label="Thumbs down: not accurate or already fixed">👎 <b>${v.down}</b></button>`};
+ draw();L.DomEvent.disableClickPropagation(w);w.onclick=async e=>{L.DomEvent.stop(e);const b=e.target.closest('button');if(!b)return;const cur=(votes[r.id]||{}).mine,want=+b.dataset.v,send=cur===want?0:want;
+  w.querySelectorAll('button').forEach(x=>x.disabled=true);
+  const {data,error}=await sb.rpc('vote_report',{p_report:r.id,p_voter:voterId,p_vote:send});
+  if(error){toast(/function|schema cache/i.test(error.message)?'Voting isn’t switched on yet.':error.message);draw();return}
+  const t=data&&data[0]||{up:0,down:0};votes[r.id]={report_id:r.id,up:t.up,down:t.down,mine:send||null};draw();toast(send?'Thanks for weighing in':'Vote removed')};
+ return w}
 async function loadReports(){
  const {data,error}=await sb.from('reports').select('id,lat,lng,category,severity,description,photo_path,status,reporter,reporter_name,approved,created_at,updated_at').order('created_at',{ascending:false}).limit(5000);
  if(error){setStatus('Reports couldn’t be loaded: '+error.message,true);return}
- reports=data;render();
+ reports=data;render();loadVotes();
  const h=location.hash.match(/^#r-([\w-]+)$/);if(h&&!openReport._done){openReport._done=true;openReport(h[1])}
 }
 function subscribe(){if(channel)return;const onChg=p=>{
