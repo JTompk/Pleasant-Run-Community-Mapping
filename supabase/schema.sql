@@ -31,6 +31,12 @@ create trigger on_auth_user_created after insert on auth.users
 -- people invited before this script ran
 insert into public.members (user_id) select id from auth.users on conflict do nothing;
 
+-- safety net: a signed-in user with no member row gets one (only invited people can have accounts)
+create or replace function public.ensure_member() returns void
+language sql security definer set search_path = public as
+$$ insert into public.members (user_id) select auth.uid() where auth.uid() is not null on conflict do nothing $$;
+grant execute on function public.ensure_member() to authenticated;
+
 -- only editors may change anyone's role
 create or replace function public.guard_member_role() returns trigger
 language plpgsql security definer set search_path = public as

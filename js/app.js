@@ -166,7 +166,7 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const emai
  const b=$('sendLink');b.disabled=true;
  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
  b.disabled=false;
- $('loginMsg').textContent=error?(/signups? not allowed|not found|Signups/i.test(error.message)?'That email isn’t on the invite list yet. Ask the People for Pleasant Run team for an invite.':'Could not send the link: '+error.message):'Check your email for a sign-in link. You can close this tab.'});
+ $('loginMsg').textContent=error?(/signups? not allowed/i.test(error.message)?'That email isn’t on the invite list yet. Ask the People for Pleasant Run team for an invite. (Supabase: '+error.message+')':'Could not send the link: '+error.message):'Check your email for a sign-in link. You can close this tab.'});
 $('nameForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('dispName').value.trim();if(!n){$('dispName').focus();return}
  const {error}=await sb.from('members').update({display_name:n}).eq('user_id',myId);if(error){toast('Could not save your name');return}me.display_name=n;showWho();panel('browse')});
 function showWho(){$('who').textContent=session?((me&&me.display_name)||session.user.email):'';$('signBtn').textContent=session?'Sign out':'Sign in'}
@@ -182,10 +182,12 @@ function subscribe(){if(channel)return;channel=sb.channel('reports-live').on('po
 
 async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canWrite=false;canEdit=false;
  if(!s){if(channel){sb.removeChannel(channel);channel=null}reports=[];showWho();$('addBtn').hidden=true;$('teamTools').hidden=true;setStatus('Sign in with your invited email to see and add reports.');render();return}
- const {data}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();
+ let {data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();
+ if(!error&&!data){const j=await sb.rpc('ensure_member');if(!j.error)({data,error}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle())}
+ if(error){showWho();$('addBtn').hidden=true;setStatus(/does not exist|schema cache|Could not find/i.test(error.message)?'Signed in as '+s.user.email+', but the database isn’t set up yet. Run supabase/schema.sql in the Supabase SQL Editor.':'Signed in as '+s.user.email+', but your membership couldn’t be checked: '+error.message,true);render();return}
  me=data;canWrite=!!me;canEdit=!!(me&&me.role==='editor');showWho();
  $('addBtn').hidden=!canWrite;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;
- if(!me){setStatus('Your account isn’t set up as a contributor yet. Ask the team to add you.',true);render();return}
+ if(!me){setStatus('Signed in as '+s.user.email+', but this account isn’t a contributor yet. Ask the team to add you.',true);render();return}
  setStatus(null);
  if(!me.display_name){panel('nameBox');$('dispName').value=(s.user.email||'').split('@')[0]}
  await loadReports();subscribe();
