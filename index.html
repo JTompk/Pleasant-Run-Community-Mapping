@@ -7,12 +7,12 @@
 <meta name="description" content="Community map for inventorying problem spots along the Pleasant Run greenway in Indianapolis.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Libre+Caslon+Text:ital,wght@0,700;1,700&display=swap">
 <style>
 /* VOICE: practical, civic, neighbourly; a field tool for a volunteer group.
    IDEA: a park ranger's trail survey sheet laid over the greenway map.
    PICTURE: the greenway itself, trail and creek drawn large, pins on top.
-   COLOUR and TYPE: creek blue + trail green on paper, category pins as sharp accents; Public Sans.
+   COLOUR and TYPE: creek blue + trail green on paper, category pins as sharp accents; restyled Dec 2026 to match proformus.com (DIN/Barlow + Century-style serif, yellow highlighter, leaf corners).
    LAYOUT: thin title bar, map fills the screen, survey panel on the left (stacks under the map on phones). */
 :root{color-scheme:light;
 --bg:#ffffff;--panel:#ffffff;--ink:#1f2933;--mute:#6b7680;--line:#e6e9ec;--soft:#f5f7f8;
@@ -21,7 +21,7 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow:hidden;display:grid;grid-template-rows:auto 1fr}
 header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#fff;color:var(--ink);flex-wrap:wrap;border-bottom:1px solid var(--line);position:relative;z-index:1001}
 header h1{font-size:20px;line-height:1.15;margin:0;font-weight:800;flex:1 1 220px;letter-spacing:-.01em}
 header h1::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--trail);box-shadow:0 0 0 4px #d9f0e3;margin-right:10px;vertical-align:2px}
@@ -40,7 +40,7 @@ aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto
 .who{font-size:14px;opacity:.9}
 .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);border-radius:999px}
 input[type=email]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff}
-.leaflet-control-layers{font:14px "Public Sans",system-ui,sans-serif}
+.leaflet-control-layers{font:14px var(--sans)}
 .leaflet-container{background:var(--bg);font:inherit}
 h2{font-size:17px;margin:0}
 .mute{color:var(--mute);font-size:14px}
@@ -68,10 +68,10 @@ textarea{min-height:96px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1 1 auto}
 .leaflet-popup-content-wrapper{border-radius:14px}
-.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pend{display:inline-block;background:#fff4d6;color:#7a5600;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px}.approve{background:#1f8a55!important;color:#fff!important;border-color:#1f8a55!important}
+.pinfo{font:13px/1.45 var(--sans)}.pinfo b{font-size:14px}.pend{display:inline-block;background:#fff4d6;color:#7a5600;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px}.approve{background:#1f8a55!important;color:#fff!important;border-color:#1f8a55!important}
 .pinfo .vac.uns{background:#efe9fb;color:#4b2f8a}.pinfo .vac.blt{background:#eef1f4;color:#4a545e}.pinfo .tools{display:flex;gap:6px;flex-wrap:wrap}.pinfo .tools button{font-size:13px;min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #d5dbe0;background:#fff;cursor:pointer}.pinfo .tools button:hover{border-color:#1f8a55}
 .pinfo .vac.chk{background:#fff;border:1px dashed #d9822b}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
-.pop{font:14px/1.45 "Public Sans",system-ui,sans-serif;max-width:260px}
+.pop{font:14px/1.45 var(--sans);max-width:260px}
 .pop b{font-size:15px}
 .pop img{width:100%;border-radius:6px;margin-top:6px;display:block}
 .pop .meta{color:#5d6763;font-size:13px}
@@ -81,7 +81,7 @@ textarea{min-height:96px;resize:vertical}
 .pinwrap{background:none;border:0}.pinwrap.fixed{opacity:.4}.pinwrap.draft svg{animation:bob 1s ease-in-out infinite alternate}
 @keyframes bob{to{transform:translateY(-4px)}}
 .ico{flex:none;display:block}
-.legendbox{background:#fff;color:var(--ink);border:0;border-radius:14px;box-shadow:0 4px 18px rgba(20,30,40,.14);font:14px/1.3 "Public Sans",system-ui,sans-serif;max-width:250px}
+.legendbox{background:#fff;color:var(--ink);border:0;border-radius:14px;box-shadow:0 4px 18px rgba(20,30,40,.14);font:14px/1.3 var(--sans);max-width:250px}
 .legendbox .legtog{display:none;min-height:40px;padding:0 14px;border:0;background:none;font-weight:600;cursor:pointer}
 .legendbox .legbody{padding:6px 12px 10px}
 .legendbox .leghead{font-size:15px;font-weight:700;text-align:left;padding:4px 0 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
@@ -128,11 +128,61 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
  .toast{bottom:150px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- Proformus look (Dec 2026): DIN-style sans, Century-style bold italic serif heads,
+   ink #231F20, highlighter yellow #FAD980, blue #0092D1, warm paper #F4F3EF, leaf-cornered buttons ---- */
+:root{--ink:#231f20;--mute:#5d5957;--line:#e3e1e0;--soft:#f4f3ef;--yellow:#fad980;--pblue:#0092d1;--sky:#a5d6ee;--pred:#d7282f;
+ --sans:"din-2014","Barlow","Helvetica Neue",Arial,sans-serif;--serif:"century-old-style-std","Libre Caslon Text","Century Schoolbook",Georgia,serif;--creek:#0092d1}
+body{font-family:var(--sans);font-size:16px}
+button,select,input,textarea{font-family:var(--sans)}
+header{padding:14px 24px;border-bottom:2px solid var(--ink)}
+header h1{display:flex;align-items:center;gap:14px;font-weight:400}
+header h1::before{display:none}
+header .mark{display:grid;grid-template-columns:repeat(2,13px);grid-template-rows:repeat(2,13px);flex:none}
+header .mark i:nth-child(1){background:var(--yellow)}header .mark i:nth-child(2){background:var(--pred)}header .mark i:nth-child(3){background:var(--ink)}header .mark i:nth-child(4){background:var(--pblue)}
+header .ttl{display:flex;flex-direction:column}
+header h1 small{order:-1;margin:0 0 2px;font:600 11px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+header h1 em{font:italic 700 24px/1.1 var(--serif);letter-spacing:.01em;background:linear-gradient(transparent 55%,var(--yellow) 55%,var(--yellow) 92%,transparent 92%);padding:0 4px;margin-left:-4px;align-self:flex-start}
+h2{font:italic 700 18px/1.2 var(--serif);letter-spacing:.01em}
+.btn{border-radius:22px 0!important;border:2px solid var(--ink);background:#fff;font-weight:700;letter-spacing:.02em}
+.btn.pri,.btn.go{background:var(--yellow);color:var(--ink);border:3px solid var(--ink);box-shadow:none;font-weight:700}
+.btn.pri:hover,.btn.go:hover{background:#f7cc55}
+.btn.ghost{border:2px solid var(--ink);background:#fff}
+.btn.ghost:hover{background:var(--soft)}
+.btn.warn{color:var(--pred);border-color:var(--pred)}
+.btn:focus-visible,.chip:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline-color:var(--pblue)}
+aside{background:#fff}
+.note{background:var(--soft);border-left:4px solid var(--yellow);border-radius:0}
+.tally div{background:var(--soft);border-radius:14px 0}
+.tally b{font-family:var(--serif);font-style:italic}
+ul.list button{border-radius:14px 0;border-color:var(--line)}
+ul.list button:hover{border-color:var(--ink);background:var(--soft)}
+.chip{border-radius:16px 0;border-color:#cfcbc9}
+.chip[aria-pressed=true]{background:var(--yellow);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+textarea,select,input[type=text],input[type=email],input[type=password]{border-radius:0!important;border:1px solid #cfcbc9!important}
+.legendbox,.pop,.pinfo{font-family:var(--sans)!important}
+.legendbox{border-radius:18px 0;border:2px solid var(--ink);box-shadow:0 4px 14px rgba(35,31,32,.12)}
+.legendbox .leghead{font:italic 700 17px var(--serif);border-bottom:2px solid var(--yellow)}
+.legendbox input,.legsub2 input{accent-color:var(--ink)}
+.leaflet-popup-content-wrapper{border-radius:16px 0;border:2px solid var(--ink)}
+.pop b,.pinfo b{font-family:var(--serif);font-style:italic}
+.pop select,.pop button,.pinfo .tools button{border-radius:12px 0!important;border:1.5px solid var(--ink)!important}
+.approve{background:var(--yellow)!important;color:var(--ink)!important;border-color:var(--ink)!important}
+.toast{background:var(--ink);color:#fff;border-radius:16px 0!important}
+.leaflet-bar{border:2px solid var(--ink)!important;border-radius:12px 0!important;overflow:hidden}
+.leaflet-bar a{color:var(--ink)}
+dialog{border:2px solid var(--ink);border-radius:18px 0}
+.sheethandle::before{background:var(--ink)!important;opacity:.35}
+a{color:var(--pblue)}
+.credit{font-size:12px;color:var(--mute);margin-top:6px}
+@media(max-width:760px){header{padding:8px 12px;border-bottom-width:2px;flex-wrap:nowrap}header h1{flex:1 1 auto;gap:8px}header h1 em{font-size:16px;white-space:nowrap}header #signBtn{flex:none;border-radius:16px 0!important}header h1 small{display:block;font-size:9px}header .mark{grid-template-columns:repeat(2,9px);grid-template-rows:repeat(2,9px)}
+ #addBtn{border-radius:26px 0!important;box-shadow:0 6px 16px rgba(35,31,32,.3)}
+ aside{border-top:2px solid var(--ink);border-radius:22px 0 0 0}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Pleasant Run problem map<small>People for Pleasant Run · beta inventory of trail problems</small></h1>
+  <h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ttl"><small>People for Pleasant Run</small><em>Pleasant Run problem map</em></span></h1>
   <span id="who" class="who"></span>
   <button class="btn ghost" id="signBtn" type="button">Team sign-in</button>
   <button class="btn pri" id="addBtn" type="button" hidden>Map your issue!</button>
@@ -183,6 +233,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <ul class="list" id="list" style="margin-top:6px"></ul>
       <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Download CSV</button><button class="btn" type="button" id="chkCsvBtn">Vacancy checks CSV</button></div>
       <p class="mute" style="margin:8px 0 0">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Parcels, land use, assessor classes and building footprints: City of Indianapolis / Marion County. Open source on <a href="https://github.com/JTompk/Pleasant-Run-Community-Mapping">GitHub</a>.</p>
+      <p class="credit">Map design by <a href="https://www.proformus.com">Proformus</a>.</p>
     </section>
   </aside>
   <div id="map" role="application" aria-label="Map of the Pleasant Run greenway"></div>
