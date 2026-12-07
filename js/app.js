@@ -157,9 +157,18 @@ function drawCommentPins(){commentLayer.clearLayers();const ids=new Set([...Obje
  for(const id of ids){const l=parcelLayers[id];if(!l)continue;const n=(comments[id]||[]).length,pn=canEdit?pendComments.filter(x=>x.parcel_id===id).length:0;
   const c=l.getBounds().getCenter();const m=L.marker(c,{icon:L.divIcon({className:'cmtpin'+(n?'':' pend'),html:BUBBLE+(n+pn>1?`<b>${n+pn}</b>`:''),iconSize:[22,20],iconAnchor:[11,18]}),title:(n+pn)+' comment'+(n+pn>1?'s':''),keyboard:true});
   m.on('click',()=>{if(adding)return;L.popup({maxWidth:290}).setLatLng(c).setContent(parcelPopup(l.feature.properties)).openOn(map)});m.addTo(commentLayer)}
- showComments()}
+ showComments();updateHeat()}
+// density heatmaps (off by default; switch on in the layers button)
+const HEAT={radius:30,blur:24,minOpacity:.3,maxZoom:17};
+const heatC=L.heatLayer?L.heatLayer([],{...HEAT,gradient:{.3:'#a5d6ee',.6:'#0092d1',1:'#23305f'}}):L.layerGroup();
+const heatR=L.heatLayer?L.heatLayer([],{...HEAT,gradient:{.3:'#fad980',.6:'#f08a24',1:'#d7282f'}}):L.layerGroup();
+function updateHeat(){if(!L.heatLayer)return;
+ const pc=[];let mc=1;for(const id in comments){const l=parcelLayers[id];if(!l)continue;const n=comments[id].length;mc=Math.max(mc,n);const c=l.getBounds().getCenter();pc.push([c.lat,c.lng,n])}
+ heatC.setOptions({max:Math.max(2,mc)});heatC.setLatLngs(pc);
+ heatR.setOptions({max:2});heatR.setLatLngs(reports.filter(r=>r.approved!==false||canEdit).map(r=>[r.lat,r.lng,1]))}
+layerCtl.addOverlay(heatC,'Heatmap: parcel comments');layerCtl.addOverlay(heatR,'Heatmap: problem reports');
 function showComments(){const want=parcelToggle.comments&&map.getZoom()>=14;if(want&&!map.hasLayer(commentLayer))commentLayer.addTo(map);if(!want&&map.hasLayer(commentLayer))map.removeLayer(commentLayer)}
-map.on('zoomend',showComments);
+map.on('zoomend',showComments);window._updateHeat=updateHeat;
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
 map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{paddingTopLeft:[16,70],paddingBottomRight:[16,150]});
@@ -174,7 +183,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, bottom left</div></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
@@ -198,7 +207,7 @@ const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(un
 
 function visible(){return reports.filter(r=>active.has(catOf(r.category).id)&&(!statusF||(statusF==='pending'?r.approved===false:(r.status||'new')===statusF&&r.approved!==false)))}
 function render(){
- markers.clearLayers();if(window.sheetLabel)setTimeout(sheetLabel);
+ markers.clearLayers();if(window._updateHeat)window._updateHeat();if(window.sheetLabel)setTimeout(sheetLabel);
  const vis=visible();
  for(const r of vis){const m=L.marker([r.lat,r.lng],{opacity:r.approved===false?.55:1,icon:pinIcon(r.category,r.status),title:catOf(r.category).name,riseOnHover:true});m.bindPopup(()=>popup(r),{maxWidth:280});m.on('popupopen',()=>{try{history.replaceState(null,'','#r-'+r.id)}catch(e){}});m._rid=r.id;m.addTo(markers)}
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
