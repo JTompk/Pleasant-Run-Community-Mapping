@@ -83,9 +83,9 @@ let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){m
 // parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
 const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map),parcelsCheck=L.layerGroup().addTo(map);
 map.createPane('parcels');map.getPane('parcels').style.zIndex=350;
-const ANS={vacant:'Still vacant',built:'Built / in use',unsure:'Not sure'};
+const ANS={vacant:'Still vacant',built:'Built / in use',unsure:'Not sure',comment:'Comment'};
 const checks={};// parcel id -> newest approved check
-const pendingChecks={};// parcel id -> newest pending check (editors only)
+const pendingChecks={},comments={},pendComments=[];// parcel id -> newest pending check (editors only)
 const parcelLayers={};// parcel id -> leaflet layer
 const fmtD=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
 function effective(p){const c=checks[p.id];if(c&&c.answer==='vacant')return 'cvac';if(c&&c.answer==='built')return 'built';if(c&&c.answer==='unsure')return 'unsure';return p.vac||''}
@@ -95,7 +95,7 @@ function place(id){const l=parcelLayers[id];if(!l)return;const st=effective(l.fe
  for(const g of [parcelsVacant,parcelsCheck,parcelsAll])if(g!==grp&&g.hasLayer(l))g.removeLayer(l);if(!grp.hasLayer(l))grp.addLayer(l)}
 function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';const st=effective(p),c=checks[p.id];
  const badge=st==='cvac'?'<span class="vac">Confirmed vacant</span>':st==='vacant'?'<span class="vac">Likely vacant</span>':st==='check'?'<span class="vac chk">Needs a look</span>':st==='built'?'<span class="vac blt">Team says built / in use</span>':st==='unsure'?'<span class="vac uns">Team not sure yet</span>':'';
- d.innerHTML=`<b></b>${badge?'<div>'+badge+'</div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="tc" style="margin-top:6px"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div><div class="ask"></div>`;
+ d.innerHTML=`<b></b>${badge?'<div>'+badge+'</div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="tc" style="margin-top:6px"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div><div class="cm"></div><div class="ask"></div>`;
  d.querySelector('b').textContent=p.addr||'Parcel';
  d.querySelector('.w').textContent=(st==='check'||st===p.vac)?(p.why||''):'';
  d.querySelector('.u').textContent='Land use (2025): '+(p.lu||'unknown')+(p.ac?` · ${p.ac} acres`:'');
@@ -103,13 +103,31 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
  const pc=canEdit&&pendingChecks[p.id];
  if(c){d.querySelector('.tc').textContent=`Team check: ${ANS[c.answer]} · ${c.checker_name||'a contributor'} · ${fmtD(c.created_at)}${c.note?' · “'+c.note+'”':''}`}
  d.querySelector('.mute').textContent='Parcel '+p.id+(p.bsf?` · building footprint about ${p.bsf.toLocaleString()} sq ft`:'');
- const ask=d.querySelector('.ask');
+ const ask=d.querySelector('.ask'),cm=d.querySelector('.cm');
+ const cl=comments[p.id]||[],pcl=canEdit?pendComments.filter(x=>x.parcel_id===p.id):[];
+ if(cl.length||pcl.length){cm.innerHTML='<div style="font-weight:700;margin-top:8px">Comments</div>';
+  for(const x of [...cl,...pcl]){const row=document.createElement('div');row.className='cmt';row.textContent=`“${x.note}” · ${x.checker_name||'a neighbor'} · ${fmtD(x.created_at)}`;
+   if(x.approved===false){const t=document.createElement('div');t.style.marginTop='3px';t.innerHTML='<span class="pend">Waiting for review</span> <button type="button" class="approve">Approve</button> <button type="button" class="rej">Dismiss</button>';
+    t.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',x.id);if(error){toast('Could not approve');return}x.approved=true;pendComments.splice(pendComments.indexOf(x),1);(comments[p.id]=comments[p.id]||[]).push(x);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
+    t.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',x.id);if(error){toast('Could not dismiss');return}pendComments.splice(pendComments.indexOf(x),1);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Dismissed')};
+    t.querySelectorAll('button').forEach(b=>b.style.cssText='font-size:13px;min-height:30px;padding:0 10px;cursor:pointer');row.appendChild(t)}
+   cm.appendChild(row)}}
+ const vacantish=['vacant','check','cvac','unsure'].includes(st)||['vacant','check'].includes(p.vac||'');
+ if(canWrite&&!vacantish){ask.innerHTML='<label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Add a comment<textarea maxlength="500" rows="2" placeholder="e.g. overgrown lot behind the fence, trash piling up" style="display:block;margin-top:3px;width:100%;font-size:14px;padding:6px 8px;min-height:56px"></textarea></label><button type="button" class="send approve" disabled style="margin-top:6px;width:100%">Send comment</button>';
+  const ta=ask.querySelector('textarea'),sb2=ask.querySelector('.send');ta.addEventListener('input',()=>{sb2.disabled=!ta.value.trim()});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(ta.value.trim())sb2.click()}});
+  sb2.addEventListener('click',async()=>{const note=ta.value.trim();if(!note)return;sb2.disabled=true;let nm='';try{nm=localStorage.getItem('pr_name')||''}catch(e){}
+   const row={id:crypto.randomUUID(),parcel_id:p.id,answer:'comment',note,checker_name:(me&&me.display_name)||nm||null};
+   const {error}=await sb.from('parcel_checks').insert(row);
+   if(error){toast(/check constraint|answer/i.test(error.message)?'Comments aren’t switched on yet.':'Could not save: '+error.message);sb2.disabled=false;return}
+   if(!canEdit){ask.innerHTML='<div style="margin-top:8px;font-weight:600">Thanks! The team will review your comment.</div>';toast('Thanks! The team will review it.');return}
+   (comments[p.id]=comments[p.id]||[]).push({...row,approved:true,created_at:new Date().toISOString()});map._popup&&map._popup.setContent(parcelPopup(p));toast('Comment added')})}
  if(pc){const pd=document.createElement('div');pd.style.marginTop='6px';pd.innerHTML='<span class="pend">Waiting for review</span> <span class="pt"></span> <button type="button" class="approve">Approve</button> <button type="button" class="rej">Dismiss</button>';
   pd.querySelector('.pt').textContent=`${ANS[pc.answer]} · ${pc.checker_name||'a neighbor'} · ${fmtD(pc.created_at)}${pc.note?' · “'+pc.note+'”':''}`;
   pd.querySelector('.approve').onclick=async()=>{const {error}=await sb.from('parcel_checks').update({approved:true}).eq('id',pc.id);if(error){toast('Could not approve: '+error.message);return}checks[p.id]={...pc,approved:true};delete pendingChecks[p.id];place(p.id);map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Approved')};
   pd.querySelector('.rej').onclick=async()=>{const {error}=await sb.from('parcel_checks').delete().eq('id',pc.id);if(error){toast('Could not dismiss');return}delete pendingChecks[p.id];map._popup&&map._popup.setContent(parcelPopup(p));render();toast('Dismissed')};
   d.querySelector('.tc').after(pd)}
- if(canWrite){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Note (optional)<input type="text" maxlength="500" placeholder="e.g. used as a community garden" enterkeyhint="send" style="display:block;margin-top:3px;width:100%;font-size:14px;padding:6px 8px"></label><button type="button" class="send approve" disabled style="margin-top:8px;width:100%">Pick an answer above</button>';
+ if(canWrite&&vacantish){ask.innerHTML='<div style="font-weight:700;margin-top:8px">Is it still vacant?</div><div class="tools" style="margin-top:4px"><button type="button" data-a="vacant">Yes, vacant</button><button type="button" data-a="built">Built / in use</button><button type="button" data-a="unsure">Not sure</button></div><label style="display:block;margin-top:8px;font-size:13px;font-weight:600">Note (optional)<input type="text" maxlength="500" placeholder="e.g. used as a community garden" enterkeyhint="send" style="display:block;margin-top:3px;width:100%;font-size:14px;padding:6px 8px"></label><button type="button" class="send approve" disabled style="margin-top:8px;width:100%">Pick an answer above</button>';
   let pick=null;const send=ask.querySelector('.send'),note=ask.querySelector('input');
   ask.querySelectorAll('button[data-a]').forEach(x=>x.addEventListener('click',()=>{pick=x.dataset.a;ask.querySelectorAll('button[data-a]').forEach(y=>y.setAttribute('aria-pressed',y===x));send.disabled=false;send.textContent='Send answer'}));
   note.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(pick)send.click();else toast('Pick Yes, Built or Not sure first')}});
@@ -129,8 +147,8 @@ fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
  map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
 }).catch(e=>console.error(e));
 async function loadChecks(){const {data,error}=await sb.from('parcel_checks').select('id,parcel_id,answer,note,checker_name,approved,created_at').order('created_at',{ascending:true}).limit(10000);if(error)return;
- for(const k in checks)delete checks[k];for(const k in pendingChecks)delete pendingChecks[k];
- for(const c of data){if(c.approved===false)pendingChecks[c.parcel_id]=c;else{checks[c.parcel_id]=c;delete pendingChecks[c.parcel_id]}}for(const id in parcelLayers)place(id);render()}
+ for(const k in checks)delete checks[k];for(const k in pendingChecks)delete pendingChecks[k];for(const k in comments)delete comments[k];pendComments.length=0;
+ for(const c of data){if(c.answer==='comment'){if(c.approved===false)pendComments.push(c);else(comments[c.parcel_id]=comments[c.parcel_id]||[]).push(c);continue}if(c.approved===false)pendingChecks[c.parcel_id]=c;else{checks[c.parcel_id]=c;delete pendingChecks[c.parcel_id]}}for(const id in parcelLayers)place(id);render()}
 const parcelToggle={all:true};
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
@@ -175,7 +193,7 @@ function render(){
  const t=CATS.map(c=>[c,reports.filter(r=>catOf(r.category).id===c.id&&r.status!=='fixed').length]);
  $('tally').innerHTML=t.slice(0,4).map(([c,n])=>`<div>${icon(c.id,20)}<b>${n}</b>${c.name}</div>`).join('');
  t.forEach(([c,n])=>{const el=document.querySelector('[data-n="'+c.id+'"]');if(el)el.textContent=n||''});
- const pend=reports.filter(r=>r.approved===false).length+Object.values(pendingChecks).length;$('pendNote').hidden=!(canEdit&&pend);$('pendNote').textContent=`${pend} new submission${pend===1?'':'s'} waiting for your review. Choose “Waiting for review” below to see pins; pending vacancy checks show in parcel pop-ups.`;
+ const pend=reports.filter(r=>r.approved===false).length+Object.values(pendingChecks).length+pendComments.length;$('pendNote').hidden=!(canEdit&&pend);$('pendNote').textContent=`${pend} new submission${pend===1?'':'s'} waiting for your review. Choose “Waiting for review” below to see pins; pending vacancy checks show in parcel pop-ups.`;
  $('listH').textContent=vis.length===reports.length?`Reports (${reports.length})`:`Reports (${vis.length} of ${reports.length})`;
  const list=vis.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
  $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span>${(votes[r.id]&&(votes[r.id].up||votes[r.id].down))?`<span class="vc">👍 ${votes[r.id].up} · 👎 ${votes[r.id].down}</span>`:''}</button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
@@ -254,7 +272,7 @@ $('csvBtn').addEventListener('click',()=>{const cols=['id','category','severity'
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`pleasant-run-reports-${new Date().toLocaleDateString('en-CA')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 
 $('chkCsvBtn').addEventListener('click',()=>{const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const rows=Object.values(checks).map(c=>{const l=parcelLayers[c.parcel_id],p=l?l.feature.properties:{};return [c.parcel_id,p.addr||'',ANS[c.answer],c.note||'',c.checker_name||'',c.created_at,p.vac==='vacant'?'likely vacant':p.vac==='check'?'needs a look':'',p.cls||'',p.lu||'']});
+ const rows=[...Object.values(checks),...Object.values(comments).flat()].map(c=>{const l=parcelLayers[c.parcel_id],p=l?l.feature.properties:{};return [c.parcel_id,p.addr||'',ANS[c.answer],c.note||'',c.checker_name||'',c.created_at,p.vac==='vacant'?'likely vacant':p.vac==='check'?'needs a look':'',p.cls||'',p.lu||'']});
  const blob=new Blob([[['parcel','address','team_answer','note','checked_by','checked_at','data_status','assessor_class','land_use_2025'],...rows].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});
  const a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download=`pleasant-run-vacancy-checks-${new Date().toLocaleDateString('en-CA')}.csv`;a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),1000)});
 // sign in

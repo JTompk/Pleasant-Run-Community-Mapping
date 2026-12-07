@@ -313,3 +313,12 @@ $$;
 grant execute on function public.vote_report(uuid, text, int), public.report_vote_totals(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- =====================================================================
+-- 8. PARCEL COMMENTS (Dec 2026): anyone can comment on any parcel; comments are stored in
+--    parcel_checks with answer = 'comment' and wait for editor approval like other public input.
+-- =====================================================================
+alter table public.parcel_checks drop constraint if exists parcel_checks_answer_check;
+alter table public.parcel_checks add constraint parcel_checks_answer_check
+  check (answer in ('vacant','built','unsure','comment'));
+notify pgrst, 'reload schema';
