@@ -123,5 +123,12 @@ drop policy if exists "photos delete" on storage.objects;
 create policy "photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'report-photos' and (public.is_editor() or (storage.foldername(name))[1] = auth.uid()::text));
 
--- 4. Make yourself an editor (replace the email, then run just this line):
+-- 4. Table access for signed-in users (newer Supabase projects don't grant this automatically).
+-- Row-level security above still decides which rows each person can see or change.
+grant usage on schema public to authenticated;
+grant select, update on public.members to authenticated;
+grant select, insert, update, delete on public.reports to authenticated;
+grant execute on function public.is_member(), public.is_editor(), public.ensure_member() to authenticated;
+
+-- 5. Make yourself an editor (replace the email, then run just this line):
 -- update public.members set role = 'editor' where user_id = (select id from auth.users where email = 'jeffery@proformus.com');
