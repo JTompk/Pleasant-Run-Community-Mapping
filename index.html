@@ -68,7 +68,7 @@ textarea{min-height:96px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1 1 auto}
 .leaflet-popup-content-wrapper{border-radius:14px}
-.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
+.pinfo{font:13px/1.45 "Public Sans",system-ui,sans-serif}.pinfo b{font-size:14px}.pinfo .vac.chk{background:#fff;border:1px dashed #d9822b}.pinfo .vac{display:inline-block;background:#fdebd0;color:#8a5200;border-radius:999px;padding:1px 8px;font-weight:600;font-size:12px;margin-top:4px}
 .pop{font:14px/1.45 "Public Sans",system-ui,sans-serif;max-width:260px}
 .pop b{font-size:15px}
 .pop img{width:100%;border-radius:6px;margin-top:6px;display:block}
@@ -88,7 +88,7 @@ textarea{min-height:96px;resize:vertical}
 .legendbox label span{flex:1}.legendbox label b{font-size:12px;color:var(--mute);font-weight:600}
 .legsub2{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:3px 0;cursor:pointer}.legendbox .legsub2 .sw{flex:none;width:22px}.legsub2 input{width:16px;height:16px;accent-color:var(--trail);margin:0}
 .legsub{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:3px 0 0 26px}
-.sw{width:22px;height:4px;border-radius:2px;flex:none}.sw.vac{background:var(--vacant);height:12px;opacity:.7}.sw.par{background:transparent;border:1.5px solid #9aa4ad;height:12px}.sw.tr{background:var(--trail)}.sw.cr{background:var(--creek)}.sw.pk{background:var(--park);height:10px}
+.sw{width:22px;height:4px;border-radius:2px;flex:none}.sw.vac{background:var(--vacant);height:12px;opacity:.7}.sw.chk{background:#fdf3e6;border:1.5px dashed #d9822b;height:12px}.sw.par{background:transparent;border:1.5px solid #9aa4ad;height:12px}.sw.tr{background:var(--trail)}.sw.cr{background:var(--creek)}.sw.pk{background:var(--park);height:10px}
 .legendbox.closed .legbody{display:none}.legendbox.closed .legtog{display:block}
 @media(max-width:760px){.legendbox .legtog{display:block}.legendbox .leghead{display:none}}
 .adding #map{cursor:crosshair}
@@ -147,7 +147,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>
       <div class="row" style="margin-top:12px" id="teamTools" hidden><button class="btn" type="button" id="csvBtn">Copy all as CSV</button></div>
-      <p class="mute" style="margin:8px 0 0">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Parcels and land use: City of Indianapolis. Open source on <a href="https://github.com/JTompk/Pleasant-Run-Community-Mapping">GitHub</a>.</p>
+      <p class="mute" style="margin:8px 0 0">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Parcels, land use, assessor classes and building footprints: City of Indianapolis / Marion County. Open source on <a href="https://github.com/JTompk/Pleasant-Run-Community-Mapping">GitHub</a>.</p>
     </section>
   </aside>
   <div id="map" role="application" aria-label="Map of the Pleasant Run greenway"></div>

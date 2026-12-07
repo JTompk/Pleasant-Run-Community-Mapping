@@ -59,16 +59,22 @@ const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStr
 let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){map.removeLayer(hot);osm.addTo(map);greenway.eachLayer(l=>l.bringToFront())}});
 
 // parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
-const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map);
+const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map),parcelsCheck=L.layerGroup().addTo(map);
 map.createPane('parcels');map.getPane('parcels').style.zIndex=350;
 function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';
- d.innerHTML=`<b></b><div class="u"></div><div class="mute" style="color:#6b7680"></div>${p.vacant?'<span class="vac">Vacant land</span>':''}`;
- d.querySelector('b').textContent=p.addr||'Parcel';d.querySelector('.u').textContent=(p.use||'Land use unknown')+(p.ac?` · ${p.ac} acres`:'');d.querySelector('.mute').textContent='Parcel '+p.id;return d}
+ d.innerHTML=`<b></b>${p.vac==='vacant'?'<div><span class="vac">Likely vacant</span></div>':p.vac==='check'?'<div><span class="vac chk">Needs a look</span></div>':''}<div class="w" style="margin-top:4px"></div><div class="u" style="margin-top:4px"></div><div class="c"></div><div class="mute" style="color:#6b7680;margin-top:4px"></div>`;
+ d.querySelector('b').textContent=p.addr||'Parcel';
+ d.querySelector('.w').textContent=p.why||'';
+ d.querySelector('.u').textContent='Land use (2025): '+(p.lu||'unknown')+(p.ac?` · ${p.ac} acres`:'');
+ d.querySelector('.c').textContent=p.cls?'Assessor (Jan 2026): '+p.cls:'';
+ d.querySelector('.mute').textContent='Parcel '+p.id+(p.bsf?` · building footprint about ${p.bsf.toLocaleString()} sq ft`:'');return d}
 fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
- const mk=(f,vac)=>L.geoJSON(f,{pane:'parcels',style:vac?{color:'#d9822b',weight:1,fillColor:'#f2a33a',fillOpacity:.45}:{color:'#8a949e',weight:.6,opacity:.8,fill:true,fillOpacity:0},
-  onEachFeature:(ft,l)=>l.on('click',e=>{if(adding)return;L.popup({maxWidth:260}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})});
- mk({type:'FeatureCollection',features:fc.features.filter(f=>!f.properties.vacant)},false).addTo(parcelsAll);
- mk({type:'FeatureCollection',features:fc.features.filter(f=>f.properties.vacant)},true).addTo(parcelsVacant);
+ const styles={vacant:{color:'#d9822b',weight:1,fillColor:'#f2a33a',fillOpacity:.5},check:{color:'#d9822b',weight:1.6,dashArray:'4 3',fillColor:'#f2a33a',fillOpacity:.12},'':{color:'#8a949e',weight:.6,opacity:.8,fill:true,fillOpacity:0}};
+ const mk=(feats,st)=>L.geoJSON({type:'FeatureCollection',features:feats},{pane:'parcels',style:styles[st],
+  onEachFeature:(ft,l)=>l.on('click',e=>{if(adding)return;L.popup({maxWidth:270}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})});
+ mk(fc.features.filter(f=>!f.properties.vac),'').addTo(parcelsAll);
+ mk(fc.features.filter(f=>f.properties.vac==='vacant'),'vacant').addTo(parcelsVacant);
+ mk(fc.features.filter(f=>f.properties.vac==='check'),'check').addTo(parcelsCheck);
  const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
  map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
 }).catch(()=>{});
@@ -87,10 +93,11 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant land</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Likely vacant</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
+  if(ly==='check'){e.target.checked?parcelsCheck.addTo(map):map.removeLayer(parcelsCheck);return}
   if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
   const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
  const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open)});
