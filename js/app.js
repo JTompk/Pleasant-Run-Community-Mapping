@@ -196,7 +196,8 @@ function render(){
  const pend=reports.filter(r=>r.approved===false).length+Object.values(pendingChecks).length+pendComments.length;$('pendNote').hidden=!(canEdit&&pend);$('pendNote').textContent=`${pend} new submission${pend===1?'':'s'} waiting for your review. Choose “Waiting for review” below to see pins; pending vacancy checks show in parcel pop-ups.`;
  $('listH').textContent=vis.length===reports.length?`Reports (${reports.length})`:`Reports (${vis.length} of ${reports.length})`;
  const list=vis.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
- $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span>${(votes[r.id]&&(votes[r.id].up||votes[r.id].down))?`<span class="vc">👍 ${votes[r.id].up} · 👎 ${votes[r.id].down}</span>`:''}</button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
+ $('list').innerHTML=list.length?list.map(r=>`<li><button type="button" data-id="${esc(r.id)}">${icon(r.category,22)}<span class="t">${esc(catOf(r.category).name)} · ${r.approved===false?'Waiting for review':esc(stName(r.status))}${r.severity?' · severity '+esc(r.severity):''}</span><span class="d">${esc(r.description||'No description')}</span></button></li>`).join(''):`<li class="mute">${reports.length?'No reports match these filters.':'No issues mapped yet. Tap “Map your issue!” to add the first one.'}</li>`;
+ $('list').querySelectorAll('li').forEach(li=>{const b=li.querySelector('button[data-id]');const r=b&&reports.find(x=>x.id===b.dataset.id);if(r&&r.approved!==false){li.classList.add('hasv');li.appendChild(voteBar(r,true))}});
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openReport(b.dataset.id)});
 function openReport(id){const r=reports.find(x=>x.id===id);if(!r)return;map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));markers.eachLayer(m=>{if(m._rid===id)m.openPopup()});if(mob())sheet(false)}
@@ -293,13 +294,13 @@ function showWho(){$('who').textContent=session?((me&&me.display_name)||session.
 // thumbs up / down: one per device per report
 let votes={};const voterId=(()=>{try{let v=localStorage.getItem('pr_voter');if(!v){v=crypto.randomUUID();localStorage.setItem('pr_voter',v)}return v}catch(e){return crypto.randomUUID()}})();
 async function loadVotes(){const {data,error}=await sb.rpc('report_vote_totals',{p_voter:voterId});if(error)return;votes={};for(const v of data)votes[v.report_id]=v;render()}
-function voteBar(r){const w=document.createElement('div');w.className='votes';
- const draw=()=>{const v=votes[r.id]||{up:0,down:0,mine:null};w.innerHTML=`<span class="vq">Seen it too?</span><button type="button" data-v="1" aria-pressed="${v.mine===1}" aria-label="Thumbs up: I see this too">👍 <b>${v.up}</b></button><button type="button" data-v="-1" aria-pressed="${v.mine===-1}" aria-label="Thumbs down: not accurate or already fixed">👎 <b>${v.down}</b></button>`};
+function voteBar(r,compact){const w=document.createElement('div');w.className='votes'+(compact?' compact':'');w.dataset.rid=r.id;
+ const draw=w._draw=()=>{const v=votes[r.id]||{up:0,down:0,mine:null};w.innerHTML=`${compact?'':'<span class="vq">Seen it too?</span>'}<button type="button" data-v="1" aria-pressed="${v.mine===1}" aria-label="Thumbs up: I see this too">👍 <b>${v.up}</b></button><button type="button" data-v="-1" aria-pressed="${v.mine===-1}" aria-label="Thumbs down: not accurate or already fixed">👎 <b>${v.down}</b></button>`};
  draw();L.DomEvent.disableClickPropagation(w);w.onclick=async e=>{L.DomEvent.stop(e);const b=e.target.closest('button');if(!b)return;const cur=(votes[r.id]||{}).mine,want=+b.dataset.v,send=cur===want?0:want;
   w.querySelectorAll('button').forEach(x=>x.disabled=true);
   const {data,error}=await sb.rpc('vote_report',{p_report:r.id,p_voter:voterId,p_vote:send});
   if(error){toast(/function|schema cache/i.test(error.message)?'Voting isn’t switched on yet.':error.message);draw();return}
-  const t=data&&data[0]||{up:0,down:0};votes[r.id]={report_id:r.id,up:t.up,down:t.down,mine:send||null};draw();toast(send?'Thanks for weighing in':'Vote removed')};
+  const t=data&&data[0]||{up:0,down:0};votes[r.id]={report_id:r.id,up:t.up,down:t.down,mine:send||null};document.querySelectorAll(`.votes[data-rid="${r.id}"]`).forEach(x=>x._draw&&x._draw());toast(send?'Thanks for weighing in':'Vote removed')};
  return w}
 async function loadReports(){
  const {data,error}=await sb.from('reports').select('id,lat,lng,category,severity,description,photo_path,status,reporter,reporter_name,approved,created_at,updated_at').order('created_at',{ascending:false}).limit(5000);
