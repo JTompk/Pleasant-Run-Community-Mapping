@@ -77,6 +77,7 @@ function drawGreenway(){greenway.clearLayers();
  L.polyline(trailLines,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(greenway);
  L.polyline(trailLines,{color:css('--trail'),weight:5.5,interactive:false,lineCap:'round'}).addTo(greenway);}
 drawGreenway();
+L.control.scale({metric:false,imperial:true,position:'bottomright',maxWidth:140}).addTo(map);
 const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},{'Aerial photos in the study area':aerial},{position:'bottomleft'}).addTo(map);
 let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){map.removeLayer(hot);osm.addTo(map);greenway.eachLayer(l=>l.bringToFront())}});
 
@@ -262,11 +263,13 @@ function panel(which){for(const id of ['formBox','browse','loginBox','nameBox'])
 function startAdd(){adding=true;draft=null;pickCat=null;pickSev=null;$('form').reset();[...$('catPick').children,...$('sevPick').children].forEach(x=>x.setAttribute('aria-pressed','false'));$('encNote').hidden=true;try{$('yourName').value=localStorage.getItem('pr_name')||''}catch(e){}
  panel('formBox');document.body.classList.add('adding');$('where').textContent='Tap the map where you spotted it. You can drag the pin to adjust.';$('addBtn').disabled=true;map.closePopup();if(mob())sheet(false);sheetLabel()}
 function endAdd(){adding=false;draft=null;if(draftMarker){map.removeLayer(draftMarker);draftMarker=null}panel('browse');document.body.classList.remove('adding');$('addBtn').disabled=false;if(mob())sheet(false)}
-function nearestTrailM(ll){let best=1e9;for(const line of trailLines)for(const p of line){const d=map.distance(ll,p);if(d<best)best=d}return best}
+function nearestM(ll,lines){let best=1e9;for(const line of lines)for(const p of line){const d=map.distance(ll,p);if(d<best)best=d}return best}
+const creekLines=G.creek.map(decode);
 map.on('click',e=>{if(!adding)return;draft=e.latlng;
  if(!draftMarker){draftMarker=L.marker(draft,{draggable:true,icon:pinIcon(pickCat||'other','draft'),zIndexOffset:1000}).addTo(map);draftMarker.on('dragend',()=>{draft=draftMarker.getLatLng();whereText()})}else draftMarker.setLatLng(draft);
  whereText();if(mob()){sheet(true);const h=map.getSize().y;if(map.latLngToContainerPoint(draft).y>h*.3){map.setView(draft,Math.max(map.getZoom(),15),{animate:false});map.panBy([0,h*.3],{animate:false})}}sheetLabel()});
-function whereText(){const m=nearestTrailM(draft);$('where').textContent=`Pin placed about ${m<1000?Math.round(m/5)*5+' m':(m/1000).toFixed(1)+' km'} from the trail. Drag it to adjust.`}
+function fmtFt(m){const ft=m*3.28084;if(ft<1000)return (Math.round(ft/10)*10).toLocaleString()+' ft';const mi=(ft/5280).toFixed(ft<52800?1:0);return mi+(mi==='1.0'?' mile':' miles')}
+function whereText(){const t=nearestM(draft,trailLines),c=nearestM(draft,creekLines);$('where').textContent=`Pin placed about ${fmtFt(Math.min(t,c))} from the ${t<=c?'trail':'creek'}. Drag it to adjust.`}
 $('addBtn').addEventListener('click',startAdd);
 $('cancelBtn').addEventListener('click',endAdd);
 
