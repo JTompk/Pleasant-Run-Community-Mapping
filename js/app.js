@@ -79,7 +79,8 @@ function drawGreenway(){greenway.clearLayers();
  L.polyline(trailLines,{color:css('--trail'),weight:5.5,interactive:false,lineCap:'round'}).addTo(greenway);}
 drawGreenway();
 L.control.scale({metric:false,imperial:true,position:'bottomright',maxWidth:140}).addTo(map);
-const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},{'Aerial photos in the study area':aerial},{position:'bottomleft'}).addTo(map);
+const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},{'Aerial photos in the study area':aerial},{position:innerWidth<=760?'topleft':'bottomleft',collapsed:innerWidth>760}).addTo(map);
+{const lc=document.querySelector('.leaflet-control-layers'),lt=lc.querySelector('.leaflet-control-layers-toggle');if(innerWidth<=760){lc.classList.remove('leaflet-control-layers-expanded');lt.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();{lc.classList.add('leaflet-control-layers-expanded');const lg=document.querySelector('.legendbox');if(innerWidth<=760&&lg&&!lg.classList.contains('closed'))lg.querySelector('.legtog').click()}});map.on('click',()=>lc.classList.remove('leaflet-control-layers-expanded'))}}
 let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){map.removeLayer(hot);osm.addTo(map);greenway.eachLayer(l=>l.bringToFront())}});
 
 // parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
@@ -190,7 +191,7 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true"><span>Legend</span><span class="chev" aria-hidden="true">▾</span></button><div class="legbody"><div class="leggrp">Reports</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,20)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="leggrp">Trail and land</div><div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, bottom left</div></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true"><span>Legend</span><span class="chev" aria-hidden="true">▾</span></button><div class="legbody"><div class="leggrp">Reports</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,20)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="leggrp">Trail and land</div><div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant (likely or confirmed)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="check"><span class="sw chk"></span><span>Vacancy needs a look</span></label><div class="legsub"><span class="sw cvac"></span>Team: confirmed vacant</div><div class="legsub"><span class="sw blt"></span>Team: built / in use</div><div class="legsub"><span class="sw uns"></span>Team: not sure</div><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label><label class="legsub2"><input type="checkbox" checked data-layer="comments"><span class="sw bub">${BUBBLE}</span><span>Parcel comments (zoom in)</span></label><div class="legsub" style="padding-left:0;margin-top:4px">Heatmaps and aerial photos: layers button, ${innerWidth<=760?'top':'bottom'} left</div></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
   if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
@@ -198,7 +199,7 @@ const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.D
   if(ly==='comments'){parcelToggle.comments=e.target.checked;showComments();return}
   if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
   const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
- const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open);if(open){d.querySelector('.legbody').style.maxHeight='0px';requestAnimationFrame(fit)}});
+ const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open);if(open){d.querySelector('.legbody').style.maxHeight='0px';requestAnimationFrame(fit);document.querySelector('.leaflet-control-layers')?.classList.remove('leaflet-control-layers-expanded')}});
  if(innerWidth<=760){d.classList.add('closed');t.setAttribute('aria-expanded','false')}
  const fit=()=>{const b=d.querySelector('.legbody');if(d.classList.contains('closed'))return;const mr=map.getContainer().getBoundingClientRect(),btn=$('addBtn'),br=btn&&getComputedStyle(btn).display!=='none'?btn.getBoundingClientRect():null;let limit=mr.bottom-40;if(innerWidth<=760&&br&&br.top>mr.top)limit=Math.min(limit,br.top-14);b.style.maxHeight=Math.max(120,limit-b.getBoundingClientRect().top)+'px'};map.on('resize',fit);addEventListener('resize',fit);new MutationObserver(()=>requestAnimationFrame(fit)).observe(document.body,{attributes:true,attributeFilter:['class']});setTimeout(fit);setTimeout(fit,600);
  return d}});
@@ -290,8 +291,10 @@ $('form').addEventListener('submit',async e=>{e.preventDefault();
   const nm=$('yourName').value.trim().slice(0,60);try{localStorage.setItem('pr_name',nm)}catch(e){}
   const row={id:crypto.randomUUID(),lat:+draft.lat.toFixed(6),lng:+draft.lng.toFixed(6),category:pickCat,severity:pickSev,description:$('desc').value.trim().slice(0,1000)||null,photo_path,reporter_name:nm||(me&&me.display_name)||null};
   const {error}=await sb.from('reports').insert(row);if(error)throw error;
-  if(canEdit){reports.push({...row,status:'new',approved:true,created_at:new Date().toISOString()});render();endAdd();toast('Thanks! Your issue is on the map.')}
-  else{endAdd();toast('Thanks! The team will review it, then it appears on the map.')}
+  // saved: from here on, a display hiccup must never read as a failed save
+  try{if(canEdit){reports.push({...row,status:'new',approved:true,created_at:new Date().toISOString()});render()}}catch(e2){console.error(e2)}
+  try{endAdd()}catch(e2){console.error(e2)}
+  toast(canEdit?'Thanks! Your issue is on the map.':'Thanks! The team will review it, then it appears on the map.')
  }catch(err){console.error(err);toast('Could not save: '+(err.message||'try again'))}
  finally{btn.disabled=false;btn.textContent='Send it in'}
 });
