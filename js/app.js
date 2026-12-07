@@ -1,3 +1,4 @@
+const VER=((document.currentScript&&document.currentScript.src.split('v=')[1])||'1');
 (async()=>{
 const CATS=[
  {id:'dumping',name:'Dumping or trash',c:'#c0392b'},
@@ -41,7 +42,7 @@ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:
 const simple=L.layerGroup();
 hot.addTo(map);
 let G;
-try{G=await (await fetch('data/greenway.json')).json()}catch(e){setStatus('Could not load the greenway outline.',true);return}
+try{G=await (await fetch('data/greenway.json?v='+VER)).json()}catch(e){setStatus('Could not load the greenway outline.',true);return}
 function drawSimple(){simple.clearLayers();const add=l=>l.addTo(simple);
  const park=css('--park'),st=css('--street'),stc=css('--streetc'),rd=css('--road'),rdc=css('--roadc');
  add(L.polygon(G.park.map(decode),{stroke:false,fillColor:park,fillOpacity:1,interactive:false}));
@@ -63,7 +64,7 @@ map.on('zoomstart',()=>{aerPane.style.opacity='0'});map.on('zoomend viewreset',c
 clipAerial();aerial.addTo(map);
 // fade everything outside the study corridor with a 50% white veil
 map.createPane('veil');map.getPane('veil').style.zIndex=300;map.getPane('veil').style.pointerEvents='none';
-fetch('data/studyarea.json').then(r=>r.json()).then(g=>{
+fetch('data/studyarea.json?v='+VER).then(r=>r.json()).then(g=>{
  const flip=ring=>ring.map(([x,y])=>[y,x]);
  const holes=(g.type==='MultiPolygon'?g.coordinates:[g.coordinates]).flatMap(poly=>[flip(poly[0])]);
  studyRings=holes;clipAerial();
@@ -145,7 +146,7 @@ function parcelPopup(p){const d=document.createElement('div');d.className='pinfo
    if(!canEdit){ask.innerHTML='<div style="margin-top:8px;font-weight:600;color:#1f8a55">Thanks! The team will review your answer.</div>';toast('Thanks! The team will review it.');return}
    const data={...row,approved:true,created_at:new Date().toISOString()};checks[p.id]=data;place(p.id);const pop=map._popup;if(pop){pop.setContent(parcelPopup(p))}toast(`Saved: ${ANS[data.answer]}. The parcel now shows as ${data.answer==='vacant'?'dark orange':data.answer==='built'?'grey':'purple dashed'}.`)})}
  return d}
-fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
+fetch('data/parcels.json?v='+VER).then(r=>r.json()).then(fc=>{
  L.geoJSON(fc,{pane:'parcels',style:f=>PSTYLE[f.properties.vac||''],onEachFeature:(ft,l)=>{parcelLayers[ft.properties.id]=l;
   l.on('click',e=>{if(adding)return;L.popup({maxWidth:300,autoPanPaddingTopLeft:[20,innerWidth<=760?70:20],autoPanPaddingBottomRight:[innerWidth<=760?20:280,20]}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})}});
  for(const id in parcelLayers)place(id);
@@ -197,9 +198,9 @@ const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.D
   if(ly==='comments'){parcelToggle.comments=e.target.checked;showComments();return}
   if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
   const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
- const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open)});
+ const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open);if(open){d.querySelector('.legbody').style.maxHeight='0px';requestAnimationFrame(fit)}});
  if(innerWidth<=760){d.classList.add('closed');t.setAttribute('aria-expanded','false')}
- const fit=()=>{const b=d.querySelector('.legbody');b.style.maxHeight=Math.max(160,map.getSize().y-(innerWidth<=760?260:120))+'px'};map.on('resize',fit);setTimeout(fit);
+ const fit=()=>{const b=d.querySelector('.legbody');if(d.classList.contains('closed'))return;const mr=map.getContainer().getBoundingClientRect(),btn=$('addBtn'),br=btn&&getComputedStyle(btn).display!=='none'?btn.getBoundingClientRect():null;let limit=mr.bottom-40;if(innerWidth<=760&&br&&br.top>mr.top)limit=Math.min(limit,br.top-14);b.style.maxHeight=Math.max(120,limit-b.getBoundingClientRect().top)+'px'};map.on('resize',fit);addEventListener('resize',fit);new MutationObserver(()=>requestAnimationFrame(fit)).observe(document.body,{attributes:true,attributeFilter:['class']});setTimeout(fit);setTimeout(fit,600);
  return d}});
 new Legend().addTo(map);
 $('statusF').innerHTML+=STATUSES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
