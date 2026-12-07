@@ -36,11 +36,10 @@ map.attributionControl.setPrefix(false);
 
 // basemaps: live OpenStreetMap tiles, or the simplified drawing used in the first preview
 const OSMA='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const voyager=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:OSMA+' © <a href="https://carto.com/attributions">CARTO</a>'});
 const hot=L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:19,attribution:OSMA+', style by <a href="https://www.hotosm.org/">Humanitarian OSM Team</a>'});
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSMA});
 const simple=L.layerGroup();
-voyager.addTo(map);
+hot.addTo(map);
 let G;
 try{G=await (await fetch('data/greenway.json')).json()}catch(e){setStatus('Could not load the greenway outline.',true);return}
 function drawSimple(){simple.clearLayers();const add=l=>l.addTo(simple);
@@ -56,7 +55,24 @@ function drawGreenway(){greenway.clearLayers();
  L.polyline(trailLines,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(greenway);
  L.polyline(trailLines,{color:css('--trail'),weight:5.5,interactive:false,lineCap:'round'}).addTo(greenway);}
 drawGreenway();
-const layerCtl=L.control.layers({'Friendly (CARTO Voyager)':voyager,'Community (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},null,{position:'bottomleft'}).addTo(map);
+const layerCtl=L.control.layers({'Community map (Humanitarian OSM)':hot,'OpenStreetMap standard':osm,'Simple drawing':simple},null,{position:'bottomleft'}).addTo(map);
+let tileFails=0;hot.on('tileerror',()=>{if(++tileFails===6&&map.hasLayer(hot)){map.removeLayer(hot);osm.addTo(map);greenway.eachLayer(l=>l.bringToFront())}});
+
+// parcels within 500 ft of the trail (Indianapolis parcels + 2025 current land use); vacant land highlighted
+const parcelsAll=L.layerGroup(),parcelsVacant=L.layerGroup().addTo(map);
+map.createPane('parcels');map.getPane('parcels').style.zIndex=350;
+function parcelPopup(p){const d=document.createElement('div');d.className='pinfo';
+ d.innerHTML=`<b></b><div class="u"></div><div class="mute" style="color:#6b7680"></div>${p.vacant?'<span class="vac">Vacant land</span>':''}`;
+ d.querySelector('b').textContent=p.addr||'Parcel';d.querySelector('.u').textContent=(p.use||'Land use unknown')+(p.ac?` · ${p.ac} acres`:'');d.querySelector('.mute').textContent='Parcel '+p.id;return d}
+fetch('data/parcels.json').then(r=>r.json()).then(fc=>{
+ const mk=(f,vac)=>L.geoJSON(f,{pane:'parcels',style:vac?{color:'#d9822b',weight:1,fillColor:'#f2a33a',fillOpacity:.45}:{color:'#8a949e',weight:.6,opacity:.8,fill:true,fillOpacity:0},
+  onEachFeature:(ft,l)=>l.on('click',e=>{if(adding)return;L.popup({maxWidth:260}).setLatLng(e.latlng).setContent(parcelPopup(ft.properties)).openOn(map)})});
+ mk({type:'FeatureCollection',features:fc.features.filter(f=>!f.properties.vacant)},false).addTo(parcelsAll);
+ mk({type:'FeatureCollection',features:fc.features.filter(f=>f.properties.vacant)},true).addTo(parcelsVacant);
+ const showAll=()=>{const want=map.getZoom()>=15&&parcelToggle.all;if(want&&!map.hasLayer(parcelsAll))parcelsAll.addTo(map);if(!want&&map.hasLayer(parcelsAll))map.removeLayer(parcelsAll)};
+ map.on('zoomend',showAll);showAll();window._showAllParcels=showAll;
+}).catch(()=>{});
+const parcelToggle={all:true};
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
 map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{padding:[20,20]});
@@ -71,9 +87,12 @@ const active=new Set(CATS.map(c=>c.id));let statusF='';
 const markers=L.layerGroup().addTo(map);
 
 const Legend=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','legendbox');
- d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div></div>`;
+ d.innerHTML=`<button type="button" class="legtog" aria-expanded="true">Legend</button><div class="legbody"><div class="leghead">Legend</div>${CATS.map(c=>`<label><input type="checkbox" checked data-c="${c.id}">${icon(c.id,24)}<span>${c.name}</span><b data-n="${c.id}"></b></label>`).join('')}<div class="legsub"><span class="sw tr"></span>Pleasant Run Trail</div><div class="legsub"><span class="sw cr"></span>Pleasant Run creek</div><label class="legsub2"><input type="checkbox" checked data-layer="vacant"><span class="sw vac"></span><span>Vacant land</span></label><label class="legsub2"><input type="checkbox" checked data-layer="parcels"><span class="sw par"></span><span>Parcels (zoom in)</span></label></div>`;
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
- d.addEventListener('change',e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
+ d.addEventListener('change',e=>{const ly=e.target.dataset.layer;
+  if(ly==='vacant'){e.target.checked?parcelsVacant.addTo(map):map.removeLayer(parcelsVacant);return}
+  if(ly==='parcels'){parcelToggle.all=e.target.checked;window._showAllParcels&&window._showAllParcels();return}
+  const c=e.target.dataset.c;if(!c)return;e.target.checked?active.add(c):active.delete(c);render()});
  const t=d.querySelector('.legtog');t.addEventListener('click',()=>{const open=!d.classList.toggle('closed');t.setAttribute('aria-expanded',open)});
  if(innerWidth<=760){d.classList.add('closed');t.setAttribute('aria-expanded','false')}
  return d}});
