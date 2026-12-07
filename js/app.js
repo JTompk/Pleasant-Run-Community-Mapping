@@ -255,7 +255,8 @@ function subscribe(){if(channel)return;const onChg=p=>{
  if(p.table==='parcel_checks'){loadChecks();return}
  if(p.eventType==='DELETE')reports=reports.filter(r=>r.id!==p.old.id);else{const i=reports.findIndex(r=>r.id===p.new.id);if(i>=0)reports[i]=p.new;else reports.push(p.new)}render()};channel=sb.channel('reports-live').on('postgres_changes',{event:'*',schema:'public',table:'reports'},onChg).on('postgres_changes',{event:'*',schema:'public',table:'parcel_checks'},onChg).subscribe()}
 
-async function onSession(s){session=s;myId=s?s.user.id:null;me=null;canEdit=false;canWrite=true;
+async function onSession(s){if(s){const {error:ue}=await sb.auth.getUser();if(ue){await sb.auth.signOut();toast('Your sign-in expired. Please sign in again.');return}}
+ session=s;myId=s?s.user.id:null;me=null;canEdit=false;canWrite=true;
  if(s){const {data}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();me=data;canEdit=!!(me&&me.role==='editor')}
  showWho();$('addBtn').hidden=false;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;
  $('statusF').querySelector('option[value=pending]').hidden=!canEdit;

@@ -182,7 +182,7 @@ create or replace function public.guard_report() returns trigger
 language plpgsql security definer set search_path = public as
 $$ begin
   if tg_op = 'INSERT' then
-    new.reporter := auth.uid();
+    new.reporter := (select id from auth.users where id = auth.uid());  -- null if the session's user no longer exists
     new.created_at := now();
     if public.is_editor() then
       new.approved := true;
@@ -204,7 +204,7 @@ end $$;
 create or replace function public.guard_check() returns trigger
 language plpgsql security definer set search_path = public as
 $$ begin
-  new.checked_by := auth.uid();
+  new.checked_by := (select id from auth.users where id = auth.uid());
   new.created_at := now();
   if public.is_editor() then
     new.approved := true;
