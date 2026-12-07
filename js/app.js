@@ -117,7 +117,7 @@ async function loadChecks(){const {data,error}=await sb.from('parcel_checks').se
 const parcelToggle={all:true};
 map.on('baselayerchange',()=>greenway.eachLayer(l=>l.bringToFront()));
 const tb=L.latLngBounds(trailLines.flat());
-map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{padding:[20,20]});
+map.fitBounds(tb,innerWidth>760?{paddingTopLeft:[20,20],paddingBottomRight:[270,20]}:{paddingTopLeft:[16,70],paddingBottomRight:[16,150]});
 map.setMaxBounds(tb.pad(0.6));
 
 
@@ -190,7 +190,7 @@ function confirmDel(r){const d=$('confirmDlg');$('confirmTxt').textContent=`Dele
 
 // adding flow
 const mob=()=>innerWidth<=760;
-window.sheetLabel=sheetLabel;function sheetLabel(){const t=adding?(draft?'Finish your report':'Tap the map where you spotted it'):!$('loginBox').hidden?'Team sign-in':!$('nameBox').hidden?'Your name':(visible().length+' reports · list & filters');$('sheetLbl').textContent=t}
+window.sheetLabel=sheetLabel;function sheetLabel(){const t=adding?(draft?'Finish your report':'Tap the map where you spotted it'):!$('loginBox').hidden?'Team sign-in':!$('nameBox').hidden?'Your name':(visible().length+(visible().length===1?' report':' reports')+' on the map');$('sheetLbl').textContent=t;$('sheetSub').hidden=!!(adding||$('browse').hidden)}
 function sheet(open){document.body.classList.toggle('sheet-open',open);document.body.classList.toggle('sheet-min',!open);$('sheetBtn').setAttribute('aria-expanded',open);if(open)$('side').scrollTop=0;sheetLabel()}
 $('sheetBtn').addEventListener('click',()=>sheet(!document.body.classList.contains('sheet-open')));
 {let y0=null;const h=$('sheetBtn');h.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});h.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(Math.abs(dy)>30){e.preventDefault();sheet(dy<0)}})}
@@ -267,7 +267,7 @@ function subscribe(){if(channel)return;const onChg=p=>{
 async function onSession(s){if(s){const {error:ue}=await sb.auth.getUser();if(ue){await sb.auth.signOut();toast('Your sign-in expired. Please sign in again.');return}}
  session=s;myId=s?s.user.id:null;me=null;canEdit=false;canWrite=true;
  if(s){const {data}=await sb.from('members').select('*').eq('user_id',myId).maybeSingle();me=data;canEdit=!!(me&&me.role==='editor')}
- showWho();$('addBtn').hidden=false;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;
+ showWho();$('addBtn').hidden=false;$('addBtn').disabled=false;$('teamTools').hidden=!canEdit;$('pubNote').hidden=canEdit;
  $('statusF').querySelector('option[value=pending]').hidden=!canEdit;
  setStatus(s&&!canEdit?'Signed in as '+s.user.email+'. Only editors get review tools; anyone can map issues without signing in.':null);
  if(canEdit)subscribe();else if(channel){sb.removeChannel(channel);channel=null}

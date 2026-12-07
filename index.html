@@ -105,7 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
  header .btn.ghost{min-height:38px;padding:0 12px;font-size:14px}
  main{position:relative;display:block;min-height:0}
  #map{position:absolute;inset:0}
- aside{position:absolute;left:0;right:0;bottom:0;z-index:1001;max-height:60%;border:0;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.18);padding:0 16px calc(16px + env(safe-area-inset-bottom));gap:12px}
+ aside{position:absolute;left:0;right:0;bottom:0;z-index:1001;max-height:72%;border:0;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.18);padding:0 16px calc(16px + env(safe-area-inset-bottom));gap:12px}
  .sheethandle{display:flex;flex-direction:column;align-items:center;gap:6px;position:sticky;top:0;z-index:2;width:calc(100% + 32px);margin:0 -16px;padding:8px 16px 10px;background:var(--panel);border:0;border-radius:18px 18px 0 0;cursor:pointer;font-weight:700;font-size:15px;color:var(--ink)}
  .sheethandle::before{content:"";width:40px;height:5px;border-radius:3px;background:#c9d1cc}
  .sheethandle .chev{display:inline-block;transition:transform .2s}body.sheet-open .sheethandle .chev{transform:rotate(180deg)}
@@ -114,6 +114,17 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
  #addBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:1002;min-height:52px;padding:0 26px;font-size:17px;box-shadow:0 4px 16px rgba(31,138,85,.45)}
  body.sheet-open #addBtn,body.adding #addBtn{display:none}
  .leaflet-bottom{bottom:64px}
+ #who{display:none}
+ header #signBtn{min-height:34px;padding:0 12px;font-size:13px}
+ .tally{display:flex;overflow-x:auto;gap:6px;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+ .tally::-webkit-scrollbar{display:none}
+ .tally div{flex:none;padding:8px 12px 8px 8px;font-size:12px}
+ .tally b{font-size:18px}
+ #browse h2{font-size:15px}
+ ul.list button{padding:10px}
+ ul.list .t{font-size:14px}
+ .sheethandle .sub{font-weight:400;font-size:13px;color:var(--mute)}
+ body.sheet-open .sheethandle .sub{display:none}
  .toast{bottom:150px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -128,7 +139,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 </header>
 <main>
   <aside id="side">
-    <button type="button" class="sheethandle" id="sheetBtn" aria-expanded="false" aria-controls="side"><span><span id="sheetLbl">Reports and filters</span> <span class="chev" aria-hidden="true">▴</span></span></button>
+    <button type="button" class="sheethandle" id="sheetBtn" aria-expanded="false" aria-controls="side"><span><span id="sheetLbl">Reports and filters</span> <span class="chev" aria-hidden="true">▴</span></span><span class="sub" id="sheetSub">Tap or swipe up for the list</span></button>
     <div id="status" class="note">Loading the map and reports…</div>
     <section id="loginBox" hidden>
       <form id="loginForm" novalidate>
@@ -166,6 +177,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <section id="browse">
       <div class="tally" id="tally"></div>
       <div class="note" id="pendNote" hidden></div>
+      <p class="mute" id="pubNote" style="margin:10px 0 0" hidden>You’re seeing reports the team has reviewed. New reports appear after review, and encampment reports stay private to the team.</p>
       <div class="row" style="margin-top:14px"><select id="statusF" aria-label="Status filter"><option value="">Any status</option><option value="pending" hidden>Waiting for review</option></select></div>
       <h2 style="margin-top:14px" id="listH">Reports</h2>
       <ul class="list" id="list" style="margin-top:6px"></ul>
